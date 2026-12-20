@@ -11,8 +11,11 @@
    - 空闲 3.2s 收起、4.1s 交还导演；橡皮筋 lim=260（拖动阈值 9px）
    - tilt = clamp(-v·0.011, ±16)，persp = max(w,h)/0.55，matrix 展平到 z=0
    - sheen opacity = |tilt|/16·0.9+0.08，translateY = (0.1-tilt/28)·h
+   - orb 双圆弧：大圆 r1=d·1.55 圆心(w·0.72, h·0.3+r1/2) 0.42→0.04；小圆 r2=d·0.9 圆心(w·0.08, h·1.05) 0.1
    - 彩虹配色 SKINS（c0/c1/orb）与下方光晕沿用参考；卡片文案与账号数据来自本项目 CC.store。
-   弹簧 / 时序 / 缓动参数完整保留；布局尺寸按本项目卡包舞台做了适配。零依赖。 */
+   弹簧 / 时序 / 缓动参数完整保留；布局尺寸按本项目卡包舞台做了适配。零依赖。
+   注：导演自动演示默认关闭（auto=false，用户按项目要求关闭），runScript/scriptTap 及全部导演参数
+   完整保留在文件中，仅不调用；卡片完全由用户手势/键盘驱动。 */
 window.CC = window.CC || {};
 
 (function () {
@@ -344,7 +347,14 @@ window.CC = window.CC || {};
         orb.className = 'fan-orb';
         card.insertBefore(orb, card.firstChild);
       }
-      orb.style.background = 'radial-gradient(circle at 72% 34%,' + rgba(sk.orb, 0.42) + ',' + rgba(sk.orb, 0.04) + ' 58%,transparent 70%)';
+      // 参考实现的两层圆弧：大圆 r1=d·1.55 圆心(w·0.72, h·0.3+r1/2) 渐变 0.42→0.04；
+      // 左下小圆 r2=d·0.9 圆心(w·0.08, h·1.05) 透明度 0.1
+      var cw = m ? m.cardW : 360, ch = m ? m.cardH : 223;
+      var d = Math.min(cw, ch), r1 = d * 1.55, r2 = d * 0.9;
+      var c1x = cw * 0.72, c1y = ch * 0.3 + r1 / 2;
+      orb.style.background =
+        'radial-gradient(circle ' + (r1 / 2).toFixed(2) + 'px at ' + c1x.toFixed(2) + 'px ' + c1y.toFixed(2) + 'px,' + rgba(sk.orb, 0.42) + ',' + rgba(sk.orb, 0.04) + ' 100%),' +
+        'radial-gradient(circle ' + (r2 / 2).toFixed(2) + 'px at ' + (cw * 0.08).toFixed(2) + 'px ' + (ch * 1.05).toFixed(2) + 'px,' + rgba(sk.orb, 0.1) + ',transparent 100%)';
     }
   }
 
