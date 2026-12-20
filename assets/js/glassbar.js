@@ -7,7 +7,9 @@
    - 按下保持 65ms、松手抬升 95ms、选页反向窗口 0.079s、拖拽阈值 3px、速度投影 0.032
    - ramp = smoothstep(t) = cubic-bezier(1/3, 0, 2/3, 1)
    - LensGeometry / Dock / TabMark / PlusButton / Actions 的形变与错峰公式
-   舞台坐标与参考一致：324×206，底栏玻璃 230×60，节距 55，加号圆心 (282, 176)。 */
+   舞台坐标与参考一致：324×206，底栏玻璃 230×60，节距 55，加号圆心 (282, 176)。
+   弹簧 / 时序 / 缓动参数完整保留；镜片的配色、尺寸与折射强度为适配本项目深色主题
+   与图标可读性做了本地化调校（保持无色透明玻璃质感，避免蓝紫色泡泡感）。 */
 window.CC = window.CC || {};
 
 (function () {
@@ -288,8 +290,8 @@ window.CC = window.CC || {};
     var deformation = limit(m.strain.x, -0.48, 0.87);
     var squash = ramp(-m.rise.v / 15) * (1 - ramp(up));
     var expansion = Math.max(0, deformation);
-    var width = 56 + 28 * up + 44 * expansion + 9 * m.press.x + 12 * squash;
-    var height = 51 + 30 * up - 17 * expansion - 9 * m.press.x - 8 * squash;
+    var width = 50 + 22 * up + 34 * expansion + 7 * m.press.x + 8 * squash;
+    var height = 42 + 24 * up - 13 * expansion - 7 * m.press.x - 5 * squash;
     // Keep both tangents inside the screen and out of the independent + control.
     var mid = METRICS.tab(m.center.x) + speed * 3.5;
     var lo = 4 + width * 0.5;
@@ -299,7 +301,7 @@ window.CC = window.CC || {};
     else if (mid > hi - 6) x = hi - 6 * Math.exp((hi - 6 - mid) / 6);
     else x = mid;
     this.x = x;
-    this.y = METRICS.rail.y + METRICS.rail.h / 2 - 18 * up - 8 * expansion + 2.4 * m.press.x + 4 * squash;
+    this.y = METRICS.rail.y + METRICS.rail.h / 2 - 9 * up - 4 * expansion + 2.4 * m.press.x + 4 * squash;
     this.w = width;
     this.h = height;
     this.lean = speed;
@@ -329,28 +331,28 @@ window.CC = window.CC || {};
   // ── 镜片配色：浅色逐项取自参考，深色按同一层次关系调暗 ───────────
   var WHITE = [255, 255, 255];
   var THEME_LIGHT = {
-    veil: function (lift) { return 0.68 - 0.37 * lift; },
+    veil: function (lift) { return 0.46 - 0.24 * lift; },
     stops: function (v) {
       return [[0, "255,255,255," + limit(v + 0.17)], [0.29, "242,249,255," + limit(v)], [0.70, "255,255,255," + limit(v - 0.07)], [1, "210,230,255," + limit(v - 0.15)]];
     },
-    core: 0.48, glint: 0.88, beam: 0.29,
-    edge: [[0, 1], [0.21, 0.92], [0.52, 0.28], [0.96, 1]],
-    rimTop: 0.62, rimDark: [20, 36, 78], rimDarkA: 0.30, rimGlow: 1, rimGlow2: 0.92,
-    shadowA: [21, 35, 67], shadowA1: 0.16, shadowA2: 0.14,
-    shadowB: [25, 43, 79], shadowB1: 0.14,
-    aurora: 0.38, printAlpha: 0.45, shade: 0.24
+    core: 0.24, glint: 0.64, beam: 0.18,
+    edge: [[0, 0.92], [0.21, 0.84], [0.52, 0.24], [0.96, 0.92]],
+    rimTop: 0.55, rimDark: [20, 36, 78], rimDarkA: 0.26, rimGlow: 0.90, rimGlow2: 0.84,
+    shadowA: [21, 35, 67], shadowA1: 0.14, shadowA2: 0.12,
+    shadowB: [25, 43, 79], shadowB1: 0.12,
+    aurora: 0.30, printAlpha: 0.38, shade: 0.20
   };
   var THEME_DARK = {
     veil: function (lift) { return 0.30 - 0.15 * lift; },
     stops: function (v) {
       return [[0, "255,255,255," + limit(v + 0.10)], [0.29, "206,224,255," + limit(v)], [0.70, "255,255,255," + limit(v - 0.05)], [1, "128,158,235," + limit(v - 0.10)]];
     },
-    core: 0.16, glint: 0.55, beam: 0.34,
-    edge: [[0, 0.95], [0.21, 0.80], [0.52, 0.22], [0.96, 0.90]],
-    rimTop: 0.55, rimDark: [4, 8, 22], rimDarkA: 0.55, rimGlow: 0.85, rimGlow2: 0.80,
-    shadowA: [0, 0, 0], shadowA1: 0.30, shadowA2: 0.26,
-    shadowB: [4, 8, 22], shadowB1: 0.22,
-    aurora: 0.46, printAlpha: 0.42, shade: 0.42
+    core: 0.10, glint: 0.40, beam: 0.20,
+    edge: [[0, 0.85], [0.21, 0.70], [0.52, 0.18], [0.96, 0.80]],
+    rimTop: 0.48, rimDark: [4, 8, 22], rimDarkA: 0.42, rimGlow: 0.72, rimGlow2: 0.66,
+    shadowA: [0, 0, 0], shadowA1: 0.26, shadowA2: 0.22,
+    shadowB: [4, 8, 22], shadowB1: 0.18,
+    aurora: 0.28, printAlpha: 0.35, shade: 0.34
   };
 
   // ── 运行时状态 ──────────────────────────────────────────
@@ -405,26 +407,25 @@ window.CC = window.CC || {};
 
   // ── 镜片绘制（对应参考的 Lens）──────────────────────────
   function drawPrint(ctx, g, T) {
-    // 参考里被折射的是一块彩色封面场；这里用主题色柔光 + 底栏图标条作为折射源
+    // 折射源：极淡的环境光 + 底栏图标条，保持镜片无色透明
     var ay = METRICS.rail.y + METRICS.rail.h / 2 - g.y;
     var ax = METRICS.tab(g.focus) - g.x + 4 * g.lean;
     var r = 56;
-    var gr = ctx.createRadialGradient(ax - 22, ay - 10, 0, ax - 22, ay - 10, r);
-    gr.addColorStop(0, rgba(T.accent, T.aurora));
-    gr.addColorStop(1, rgba(T.accent, 0));
+    var ambient = T.white;
+    var gr = ctx.createRadialGradient(ax - 16, ay - 8, 0, ax - 16, ay - 8, r);
+    gr.addColorStop(0, rgba(ambient, T.aurora * 0.14));
+    gr.addColorStop(1, rgba(ambient, 0));
     ctx.fillStyle = gr;
     ctx.fillRect(ax - 90, ay - 80, 180, 160);
-    gr = ctx.createRadialGradient(ax + 24, ay + 14, 0, ax + 24, ay + 14, r);
-    gr.addColorStop(0, rgba(T.accent2, T.aurora));
-    gr.addColorStop(1, rgba(T.accent2, 0));
-    ctx.fillStyle = gr;
-    ctx.fillRect(ax - 90, ay - 80, 180, 160);
-    ctx.globalAlpha = T.printAlpha;
+    // 折射源仅保留极淡的图标条轮廓，不喧宾夺主
+    ctx.globalAlpha = T.printAlpha * 0.10;
+    ctx.filter = "blur(2.6px)";
     for (var i = 0; i < 4; i++) {
       var img = iconImgs[i];
       if (!img) continue;
-      ctx.drawImage(img, METRICS.tab(i) - g.x + 4 * g.lean - 19, ay - 19, 38, 38);
+      ctx.drawImage(img, METRICS.tab(i) - g.x + 4 * g.lean - 15, ay - 15, 30, 30);
     }
+    ctx.filter = "none";
     ctx.globalAlpha = 1;
   }
 
@@ -462,14 +463,14 @@ window.CC = window.CC || {};
     // 折射：6 层嵌套轮廓，逐层放大，模糊作用于合并结果后再裁剪
     ctx.save();
     ctx.clip(path);
-    ctx.filter = "blur(" + (1.75 - 1.18 * g.lift + 0.52 * Math.abs(g.lean)).toFixed(2) + "px)";
+    ctx.filter = "blur(" + (0.72 - 0.50 * g.lift + 0.26 * Math.abs(g.lean)).toFixed(2) + "px)";
     for (var i = 0; i <= 5; i++) {
       var t = i / 5;
       if (i > 0) ctx.clip(new Path2D(g.outlinePath(t * (6 + 4 * g.lift), 0, 0)));
       var bend = (1 - t) * (1 - t);
-      var power = 1.06 + 0.34 * g.lift + bend * (0.55 + 0.54 * g.lift);
+      var power = 1.02 + 0.22 * g.lift + bend * (0.36 + 0.34 * g.lift);
       ctx.save();
-      ctx.scale(power + 0.17 * Math.abs(g.lean), power);
+      ctx.scale(power + 0.10 * Math.abs(g.lean), power);
       drawPrint(ctx, g, T);
       ctx.restore();
     }
@@ -574,8 +575,8 @@ window.CC = window.CC || {};
       var origin = METRICS.tab(i);
       var x = origin + (g.x - origin) * near * (0.24 + 0.34 * g.lift);
       var y = railMid + (g.y - railMid) * near;
-      var zoom = (0.77 + tabs * 0.23) * (1 + near * (0.08 + g.lift * 0.34));
-      tab.btn.style.transform = "translate3d(" + (x - 19).toFixed(2) + "px," + (y - 19).toFixed(2) + "px,0) scale(" + zoom.toFixed(4) + ") rotate(" + (-3.5 * g.lean * near).toFixed(3) + "deg)";
+      var zoom = (0.88 + tabs * 0.12) * (1 + near * (0.04 + g.lift * 0.18));
+      tab.btn.style.transform = "translate3d(" + (x - 19).toFixed(2) + "px," + (y - 12).toFixed(2) + "px,0) scale(" + zoom.toFixed(4) + ") rotate(" + (-3.5 * g.lean * near).toFixed(3) + "deg)";
       tab.btn.style.opacity = tabs.toFixed(3);
       tab.btn.style.pointerEvents = tabs > 0.5 ? "auto" : "none";
       tab.o.style.opacity = (0.91 * (1 - fill)).toFixed(3);
@@ -596,8 +597,8 @@ window.CC = window.CC || {};
       els.add.setAttribute("aria-expanded", expanded ? "true" : "false");
     }
 
-    // 镜片：接触阴影 → 底层真实背景采样 → 上层 canvas 画折射与高光（关闭抽屉时按 0.85+0.15·tabs 收缩）
-    var lensScale = 0.85 + tabs * 0.15;
+    // 镜片：接触阴影 → 底层真实背景采样 → 上层 canvas 画折射与高光
+    var lensScale = 1;
     var shadeW = g.w * 0.83;
     els.lensShade.style.width = shadeW.toFixed(2) + "px";
     els.lensShade.style.height = "23px";

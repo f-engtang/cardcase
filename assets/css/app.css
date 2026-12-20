@@ -564,7 +564,7 @@ a { color: var(--accent); }
 
 html[data-theme="dark"] .lg-rail,
 html[data-theme="dark"] .lg-add {
-  background: rgba(10, 13, 22, .40);
+  background: rgba(10, 13, 22, .32);
   box-shadow:
     0 calc(var(--lg-depth, 7) * .8px) calc(var(--lg-depth, 7) * 1px) rgba(0, 0, 0, .62),
     0 calc(var(--lg-depth, 7) * .5px) calc(2px + var(--lg-depth, 7) * .41px) rgba(2, 4, 12, .42);
@@ -591,25 +591,27 @@ html[data-theme="dark"] .lg-lens-shade { background: #000; }
 /* 标签图标：位置 / 缩放 / 倾角 / 填充切换由 glassbar.js 逐帧写入 */
 .lg-tab {
   position: absolute; left: 0; top: 0;
-  width: 38px; height: 38px; padding: 0;
-  display: grid; place-items: center;
+  width: 38px; height: 48px; padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px;
   border: 0; border-radius: 12px; background: none;
   color: var(--lg-ink, #151721);
   cursor: pointer; pointer-events: auto; touch-action: none;
   will-change: transform, opacity;
 }
-.lg-tab-o, .lg-tab-f { position: absolute; inset: 0; display: grid; place-items: center; }
+.lg-tab-o, .lg-tab-f { position: relative; width: 38px; height: 30px; display: grid; place-items: center; }
 .lg-tab-o { color: var(--lg-ink, #151721); }
-.lg-tab-f { color: var(--accent); opacity: 0; }
-.lg-tab svg { display: block; width: 21px; height: 21px; }
+.lg-tab-f { color: var(--accent); opacity: 0; margin-top: -30px; }
+.lg-tab.active .lg-tab-label { color: var(--accent); opacity: 1; }
+.lg-tab svg { display: block; width: 20px; height: 20px; }
+.lg-tab-label { position: relative; font-size: 9px; font-weight: 650; color: var(--lg-ink, #151721); opacity: .78; transform: translateY(-1px); }
 
 /* 镜片：接触阴影 → 底层真实背景采样 → 上层 canvas 画折射与高光 */
 .lg-lens-shade { position: absolute; left: 0; top: 0; border-radius: 50%; background: var(--lg-shade, #102044); filter: blur(6px); opacity: 0; pointer-events: none; will-change: transform, opacity, width, height; }
 .lg-lens, .lg-lens-back { position: absolute; left: 0; top: 0; pointer-events: none; }
 .lg-lens { width: 176px; height: 124px; will-change: transform, opacity; }
 .lg-lens-back {
-  -webkit-backdrop-filter: blur(1.2px) saturate(1.8) brightness(1.06);
-  backdrop-filter: blur(1.2px) saturate(1.8) brightness(1.06);
+  -webkit-backdrop-filter: blur(0.8px) saturate(1.45) brightness(1.03);
+  backdrop-filter: blur(0.8px) saturate(1.45) brightness(1.03);
   will-change: transform, width, height, clip-path;
 }
 

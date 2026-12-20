@@ -18,7 +18,7 @@
 | 深浅色 | 深色 / 浅色两套主题，切换时用 View Transitions 从按钮位置做圆形扩散（不支持时自动降级） |
 | 隐私模式 | 一键把邮箱、手机号、账号名全部打码（`zh•••@example.com` / `138 **** 8000` / `z••••`），截图分享不泄露 |
 | 加密同步（可选） | 用同步密码在本地 `PBKDF2-SHA256(210k) → AES-256-GCM` 加密，再存进你自己的 GitHub 私密 Gist / Gitee 仓库 / 本地加密文件 |
-| 液态玻璃底栏 | 悬浮玻璃底栏 + 可拖拽的玻璃镜片：镜片会吸住当前标签、随速度拉长/挤压并放大下方内容，选中图标放大并变为填充态；点右侧加号，玻璃底栏会向上展开成快捷抽屉（新建身份、添加账号、同步、导入导出、隐私、主题、撤销等 11 个动作逐个错峰入场）。弹簧、240Hz 定步长、形变与切页时序均移植自 [stringers.io 的 Liquid Glass Floating Tab Bar 参考实现](https://stringers.io/motion/code/swiftui/liquid-glass-floating-tabbar.swift)，零依赖实现，见 `assets/js/glassbar.js` |
+| 液态玻璃底栏 | 悬浮玻璃底栏 + 可拖拽的透明玻璃镜片：镜片会吸住当前标签、随速度拉长/挤压并折射下方内容，选中标签显示文字与填充态图标；点右侧加号，玻璃底栏会向上展开成快捷抽屉（新建身份、添加账号、同步、导入导出、隐私、主题、撤销等 11 个动作逐个错峰入场）。弹簧、240Hz 定步长、形变与切页时序均移植自 [stringers.io 的 Liquid Glass Floating Tab Bar 参考实现](https://stringers.io/motion/code/swiftui/liquid-glass-floating-tabbar.swift)，零依赖实现，见 `assets/js/glassbar.js`；镜片的配色、尺寸与折射强度按本项目深浅主题做了本地化调校，保持无色透明质感 |
 | 其他 | 拖动排序（账号列表左侧手柄）、删除可撤销（Toast 里点撤销）、JSON 导入导出、离线可用、可添加到主屏幕 |
 
 ## 快速开始
