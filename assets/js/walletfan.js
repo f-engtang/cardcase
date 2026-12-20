@@ -241,11 +241,13 @@ window.CC = window.CC || {};
           if (isSel) target = m.selY + Math.max(0, pl) * 0.6;
           else target = m.H + 30 + (i < sel ? i : i - 1) * 26;
         } else {
-          // 堆叠(0) / 展开(1)：以焦点为中心，fan 决定间距
+          // 堆叠(0) / 展开(1)：固定槽位，fan 决定间距。
+          // 焦点只做视觉强调（放大 + 置顶），不平移整叠卡——
+          // 否则切到后面的卡时前面的卡会跑到 stackTop 上方被裁切（"往上跑/遮挡"），
+          // 反复切换还会累积错乱感。每张卡始终占自己的槽位，永不越界。
           // phase 0：PEEK=58 堆叠；phase 1：fanGap 展开成扇形
           var gap = PEEK + (m.fanGap - PEEK) * fan;
-          var base = m.stackTop - this.focus * gap;    // 焦点卡始终落在 stackTop
-          target = base + i * gap + pl * (0.25 + 0.2 * i);
+          target = m.stackTop + i * gap + pl * (0.25 + 0.2 * i);
         }
         // 逐卡错峰刚度：下层更"懒" → 弹性扇形
         var k = isSel ? 210 : sel >= 0 ? 150 - i * 8 : 230 - i * 16;
@@ -366,8 +368,13 @@ window.CC = window.CC || {};
       els.sheet.style.opacity = clamp(d.sheet * 1.9 - 0.1);
       els.sheet.style.pointerEvents = d.sheet > 0.6 ? 'auto' : 'none';
       var chips = els.sheet.querySelectorAll('.acct-chip');
+      // 错峰淡入：仅前 8 个做轻微延迟，之后一律随 sheet 到位。
+      // 旧公式 d.sheet*1.9 - j*0.12 在 j>=16 后恒为 0，导致账号多的卡
+      // （如 63 个账号）只显示前 16 个——这里改成归一化，sheet 满值时全部 opacity=1。
+      var shown = clamp(d.sheet);
       for (var j = 0; j < chips.length; j++) {
-        var a = clamp(d.sheet * 1.9 - j * 0.12);
+        var delay = Math.min(j, 8) * 0.06;
+        var a = clamp((shown - delay) / (1 - delay));
         chips[j].style.opacity = a;
         chips[j].style.transform = 'translateY(' + ((1 - a) * 18) + 'px)';
       }
