@@ -50,7 +50,8 @@ window.CC = window.CC || {};
     this.y = []; this.v = []; this.sc = []; this.scv = [];
     this.sheet = 0; this.sheetV = 0;
     this.selected = -1; this.pull = 0;
-    this.auto = true; this.script = -START_HOLD; this.clock = 0; this.idleAt = 0; this.userReset = false;
+    // 自动演示已关闭：保留导演参数与 runScript 实现，但不再触发（完全由用户手势/键盘驱动）
+    this.auto = false; this.script = -START_HOLD; this.clock = 0; this.idleAt = 0; this.userReset = false;
     this.dotX = 0; this.dotY = 0; this.dotA = 0; this.dotS = 1;
     this.gStartX = 0; this.gStartY = 0; this.gTx = 0; this.gTy = 0;
     this.last = null; this.remainder = 0;
@@ -169,29 +170,8 @@ window.CC = window.CC || {};
     if (!m || !this.n) return;
     this.clock += h;
 
-    if (this.auto) {
-      var a = this.script;
-      var b = a + h;
-      if (b >= LOOP) {
-        this.runScript(a, LOOP);
-        b -= LOOP;
-        this.dotA = 0;
-        this.runScript(-0.0001, b);
-      } else {
-        this.runScript(a, b);
-      }
-      this.script = b;
-    } else {
-      var idle = this.clock - this.idleAt;
-      if (idle > 3.2 && !this.userReset) {
-        this.userReset = true;
-        this.deselect(false);
-      }
-      if (idle > 4.1) {
-        this.auto = true;
-        this.script = 0;
-      }
-    }
+    // 自动演示已关闭：不运行导演脚本、不空闲自动收起、不恢复演示。
+    // runScript / scriptTap 及其时序常量完整保留在文件中，只是不再被调用。
 
     var sel = this.selected;
     var pl = this.pull;
