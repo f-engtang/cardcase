@@ -35,10 +35,15 @@ window.CC = window.CC || {};
 
   async function readError(res) {
     var msg = "HTTP " + res.status;
+    var detail = "";
     try {
       var j = await res.json();
-      if (j && (j.message || j.error)) msg += " · " + (j.message || j.error);
+      if (j && (j.message || j.error)) detail = j.message || j.error;
     } catch (e) {}
+    if (detail) msg += " · " + detail;
+    if (res.status === 401) msg += "（Token 无效或已过期，请重新生成并确认勾选了 gist 权限）";
+    else if (res.status === 403) msg += "（Token 缺少 gist 权限，或触发了频率限制）";
+    else if (res.status === 404) msg += "（Gist ID / 仓库不存在，或 Token 无权访问）";
     return msg;
   }
 

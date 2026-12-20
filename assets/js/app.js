@@ -1293,11 +1293,16 @@
         body.querySelector("#ghGist").addEventListener("input", function (e) { s.github.gistId = e.target.value.trim(); S.save(); });
         body.querySelector("#upBtn").addEventListener("click", async function () {
           var pwd = getPwd();
+          // 以输入框里的实际内容为准，避免自动填充 / 粘贴未触发 input 事件导致状态不同步
+          s.github.token = body.querySelector("#ghToken").value.trim();
+          s.github.gistId = body.querySelector("#ghGist").value.trim();
+          S.save();
           if (pwd.length < 6) return status("请先输入至少 6 位的同步密码", "err");
+          if (!s.github.token) return status("请先填写 GitHub Token（点上面的链接创建，勾选 gist 权限）", "err");
           setBusy(true); status("正在加密并上传…", "");
           try {
             var payload = await CC.crypto.encrypt({ app: "cardcase", exportedAt: Date.now(), identities: state.identities, accounts: state.accounts }, pwd);
-            var id = await CC.sync.githubUpload(s, payload);
+            var id = await CC.sync.githubUpload(s.github, payload);
             if (id !== s.github.gistId) {
               s.github.gistId = id;
               S.save();
@@ -1307,7 +1312,12 @@
           } catch (err) { status(err.message || String(err), "err"); }
           setBusy(false);
         });
-        body.querySelector("#downBtn").addEventListener("click", function () { doRestore(s, "github"); });
+        body.querySelector("#downBtn").addEventListener("click", function () {
+          s.github.token = body.querySelector("#ghToken").value.trim();
+          s.github.gistId = body.querySelector("#ghGist").value.trim();
+          S.save();
+          doRestore(s, "github");
+        });
       } else if (st.provider === "gitee") {
         body.innerHTML =
           pwdField() +
@@ -1332,6 +1342,11 @@
         body.querySelector("#gtPath").addEventListener("input", function (e) { s.gitee.path = e.target.value.trim(); S.save(); });
         body.querySelector("#upBtn").addEventListener("click", async function () {
           var pwd = getPwd();
+          s.gitee.token = body.querySelector("#gtToken").value.trim();
+          s.gitee.owner = body.querySelector("#gtOwner").value.trim();
+          s.gitee.repo = body.querySelector("#gtRepo").value.trim();
+          s.gitee.path = body.querySelector("#gtPath").value.trim() || "account-atlas.sync.json";
+          S.save();
           if (pwd.length < 6) return status("请先输入至少 6 位的同步密码", "err");
           if (!s.gitee.token || !s.gitee.owner || !s.gitee.repo) return status("请填写令牌、用户名和仓库名", "err");
           setBusy(true); status("正在加密并上传…", "");
@@ -1342,7 +1357,14 @@
           } catch (err) { status(err.message || String(err), "err"); }
           setBusy(false);
         });
-        body.querySelector("#downBtn").addEventListener("click", function () { doRestore(s, "gitee"); });
+        body.querySelector("#downBtn").addEventListener("click", function () {
+          s.gitee.token = body.querySelector("#gtToken").value.trim();
+          s.gitee.owner = body.querySelector("#gtOwner").value.trim();
+          s.gitee.repo = body.querySelector("#gtRepo").value.trim();
+          s.gitee.path = body.querySelector("#gtPath").value.trim() || "account-atlas.sync.json";
+          S.save();
+          doRestore(s, "gitee");
+        });
       } else {
         body.innerHTML =
           pwdField() +
