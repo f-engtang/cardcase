@@ -52,19 +52,26 @@ window.CC = window.CC || {};
     this.n = 0;
     this.y = []; this.v = []; this.sc = []; this.scv = [];
     this.sheet = 0; this.sheetV = 0;
-    this.selected = -1; this.pull = 0;
+    // 三段式交互：phase 0=堆叠 1=展开全部 2=选中某张(详情升起)
+    this.phase = 0;
+    this.selected = -1;   // 仅 phase 2 有效
+    this.focus = 0;       // 当前焦点卡（phase 0/1 上下滑动切换）
+    this.pull = 0;
+    this.fan = 0;         // 展开程度 0→1（驱动扇形展开与舞台收缩）
+    this.fanV = 0;
     // 自动演示已关闭：保留导演参数与 runScript 实现，但不再触发（完全由用户手势/键盘驱动）
     this.auto = false; this.script = -START_HOLD; this.clock = 0; this.idleAt = 0; this.userReset = false;
     this.dotX = 0; this.dotY = 0; this.dotA = 0; this.dotS = 1;
     this.gStartX = 0; this.gStartY = 0; this.gTx = 0; this.gTy = 0;
     this.last = null; this.remainder = 0;
     this.onSelect = opts.onSelect; this.onDeselect = opts.onDeselect;
+    this.onPhase = opts.onPhase; this.onFocus = opts.onFocus;
     this.m = null;
   }
 
   Driver.prototype.setMetrics = function (m) {
     this.m = m;
-    var prev = this.selected;
+    var prevSel = this.selected;
     this.n = m.count;
     this.y = []; this.v = []; this.sc = []; this.scv = [];
     for (var i = 0; i < this.n; i++) {
@@ -73,8 +80,12 @@ window.CC = window.CC || {};
       this.sc.push(1);
       this.scv.push(0);
     }
-    this.selected = prev >= 0 && prev < this.n ? prev : -1;
-    this.sheet = this.selected >= 0 ? 1 : 0;
+    this.selected = prevSel >= 0 && prevSel < this.n ? prevSel : -1;
+    if (this.phase === 2 && this.selected < 0) this.phase = 0;
+    this.focus = clamp(this.focus, 0, Math.max(0, this.n - 1));
+    this.fan = this.phase === 0 ? 0 : 1;
+    this.fanV = 0;
+    this.sheet = this.phase === 2 ? 1 : 0;
     this.sheetV = 0;
     this.pull = 0;
   };
@@ -83,16 +94,35 @@ window.CC = window.CC || {};
     try { if (navigator.vibrate) navigator.vibrate(strong ? 8 : 4); } catch (e) {}
   };
 
+  Driver.prototype.setPhase = function (p, user) {
+    if (p === this.phase) return;
+    this.phase = p;
+    if (p === 1) { this.selected = -1; this.pull = 0; }
+    if (p === 0) { this.selected = -1; this.pull = 0; }
+    if (this.onPhase) this.onPhase(p);
+    if (user) this.haptic(p === 2);
+  };
+
+  // 展开全部（点一次）：0 → 1，卡片弹成扇形
+  Driver.prototype.expand = function (user) {
+    if (!this.n) return;
+    this.setPhase(1, user);
+  };
+
+  // 选中某张（展开后再点）：1 → 2，抬起该卡并升起详情
   Driver.prototype.select = function (i, user) {
     if (!this.n) return;
     i = clamp(Math.round(i), 0, this.n - 1);
     this.selected = i;
+    this.focus = i;
     this.pull = 0;
     this.scv[i] -= 1.6;                       // 参考：选中 kick
+    if (this.phase !== 2) this.setPhase(2, false);
     if (this.onSelect) this.onSelect(i);
     if (user) this.haptic(true);
   };
 
+  // 收起详情 → 回到展开态（再点当前卡/下拉/关闭区）
   Driver.prototype.deselect = function (user) {
     var s = this.selected;
     if (s >= 0) {
@@ -101,7 +131,19 @@ window.CC = window.CC || {};
     }
     this.selected = -1;
     this.pull = 0;
+    if (this.phase === 2) this.setPhase(1, false);
     if (this.onDeselect) this.onDeselect();
+  };
+
+  // 上下滑动切换焦点卡（phase 0/1）。
+  Driver.prototype.moveFocus = function (delta, user) {
+    if (!this.n) return;
+    var next = clamp(this.focus + delta, 0, this.n - 1);
+    if (next === this.focus) return;
+    this.focus = next;
+    this.scv[next] -= 0.7;                    // 轻微 kick，给出切换反馈
+    if (this.onFocus) this.onFocus(next);
+    if (user) this.haptic(false);
   };
 
   Driver.prototype.hitCard = function (x, y) {
@@ -178,22 +220,32 @@ window.CC = window.CC || {};
 
     var sel = this.selected;
     var pl = this.pull;
+    var phase = this.phase;
     var y = this.y, v = this.v, sc = this.sc, scv = this.scv;
     var sh = this.sheet, shv = this.sheetV;
-    var sheetTarget = sel >= 0 ? 1 : 0;
+    var fan = this.fan, fanV = this.fanV;
+    var sheetTarget = phase === 2 ? 1 : 0;
+    var fanTarget = phase === 0 ? 0 : 1;
 
     var sub = Math.max(1, Math.ceil(h * RATE - 1e-6));
     var dt = h / sub;
     for (var n = 0; n < sub; n++) {
+      // fan 弹簧（复用参考的 190/23，驱动扇形展开与舞台收缩）
+      fanV += (-190 * (fan - fanTarget) - 23 * fanV) * dt;
+      fan += fanV * dt;
       for (var i = 0; i < this.n; i++) {
         var isSel = sel === i;
         var target;
-        if (sel >= 0) {
+        if (phase === 2) {
+          // 选中态：选中卡置顶，其余下沉（参考原逻辑）
           if (isSel) target = m.selY + Math.max(0, pl) * 0.6;
           else target = m.H + 30 + (i < sel ? i : i - 1) * 26;
         } else {
-          var f = pl >= 0 ? 0.25 + 0.2 * i : 0.12 + 0.06 * i;
-          target = m.stackTop + i * PEEK + pl * f;
+          // 堆叠(0) / 展开(1)：以焦点为中心，fan 决定间距
+          // phase 0：PEEK=58 堆叠；phase 1：fanGap 展开成扇形
+          var gap = PEEK + (m.fanGap - PEEK) * fan;
+          var base = m.stackTop - this.focus * gap;    // 焦点卡始终落在 stackTop
+          target = base + i * gap + pl * (0.25 + 0.2 * i);
         }
         // 逐卡错峰刚度：下层更"懒" → 弹性扇形
         var k = isSel ? 210 : sel >= 0 ? 150 - i * 8 : 230 - i * 16;
@@ -206,6 +258,7 @@ window.CC = window.CC || {};
       shv += (-190 * (sh - sheetTarget) - 23 * shv) * dt;
       sh += shv * dt;
     }
+    this.fan = fan; this.fanV = fanV;
     this.sheet = sh; this.sheetV = shv;
   };
 
@@ -238,16 +291,26 @@ window.CC = window.CC || {};
     this.userTouch();
     var moved = Math.sqrt(this.gTx * this.gTx + this.gTy * this.gTy);
     var sx = this.gStartX, sy = this.gStartY;
+    var vertical = Math.abs(this.gTy) > Math.abs(this.gTx) * 1.2;
     if (moved < 9) {
-      if (this.selected >= 0) {
-        var onClose = sy < this.m.top + 50 && sx < 70;
-        if (onClose || this.hitCard(sx, sy) === this.selected) this.deselect(true);
-      } else {
+      // 点按：phase 0 → 展开；phase 1 → 选中点到的卡；phase 2 → 点当前卡/关闭区收起
+      if (this.phase === 0) {
+        this.expand(true);
+      } else if (this.phase === 1) {
         var i = this.hitCard(sx, sy);
         if (i >= 0) this.select(i, true);
+        else this.setPhase(0, true);          // 点空白收起
+      } else {
+        var onClose = sy < this.m.top + 50 && sx < 70;
+        if (onClose || this.hitCard(sx, sy) === this.selected) this.deselect(true);
       }
-    } else if (this.selected >= 0 && this.gTy > 70) {
-      this.deselect(true);
+    } else if (vertical) {
+      // 上下滑动切换焦点卡（上滑下一张、下滑上一张）
+      if (this.phase === 2) {
+        if (this.gTy > 70) this.deselect(true);   // 选中态下滑收起详情
+      } else {
+        this.moveFocus(this.gTy < 0 ? 1 : -1, true);
+      }
     }
     this.pull = 0;
   };
@@ -259,6 +322,8 @@ window.CC = window.CC || {};
     var persp = Math.max(m.cardW, m.cardH) / 0.55;
     var pc = clamp(d.sheet);
     var pl = clamp(d.pull, -20, 400);
+    var fan = clamp(d.fan);
+    var phase = d.phase;
 
     for (var i = 0; i < els.cards.length && i < d.n; i++) {
       var card = els.cards[i];
@@ -266,18 +331,32 @@ window.CC = window.CC || {};
       var th = tilt * Math.PI / 180;
       var s = d.sc[i];
       var ty = d.y[i];
-      // translateY · perspective · rotateX · scale 预乘并展平到 z=0，
-      // 避免合成器对倾斜卡片做深度排序（与参考一致）。
+      // 焦点卡轻微放大；展开态焦点更明显
+      var focusBoost = (phase !== 2 && i === d.focus) ? (0.04 + 0.04 * fan) : 0;
+      s = s * (1 + focusBoost);
       var m7 = (-s * Math.sin(th)) / persp;
       var e = s * Math.cos(th) + ty * m7;
       card.style.transform = 'matrix3d(' + [s,0,0,0, 0,e,0,m7, 0,0,1,0, 0,ty,0,1].join(',') + ')';
-      card.style.zIndex = String(i === d.selected ? 60 : i + 2);
-      card.style.opacity = (d.selected >= 0 && i !== d.selected && ty > m.H) ? '0' : '1';
+      // 堆叠/展开：焦点卡置顶；选中态：选中卡置顶
+      var topIdx = phase === 2 ? d.selected : d.focus;
+      card.style.zIndex = String(i === topIdx ? 60 : i + 2);
+      // 超出舞台的卡隐藏
+      card.style.opacity = (ty > m.H + 40 || ty + m.cardH < -40) ? '0' : '1';
+      card.classList.toggle('is-current', phase === 2 ? i === d.selected : i === d.focus);
       var sh = els.sheens[i];
       if (sh) {
         sh.style.opacity = (Math.abs(tilt) / 16) * 0.9 + 0.08;
         sh.style.transform = 'translateY(' + ((0.1 - tilt / 28) * m.cardH) + 'px)';
       }
+    }
+
+    // 舞台高度随 phase 收缩：选中态只留卡片高度，详情面板紧跟其后，不再被推到屏幕外
+    if (els.stage) {
+      var stackH = m.stackTop + Math.max(0, m.count - 1) * PEEK + m.cardH + 24;
+      var expandH = m.stackTop + Math.max(0, m.count - 1) * m.fanGap + m.cardH + 24;
+      var detailH = m.selY + m.cardH + 18;
+      var targetH = phase === 2 ? detailH : (stackH + (expandH - stackH) * fan);
+      els.stage.style.height = targetH.toFixed(1) + 'px';
     }
 
     if (els.head) els.head.style.transform = 'translateY(' + (pl * 0.12 * (1 - pc)) + 'px)';
@@ -319,11 +398,13 @@ window.CC = window.CC || {};
     var stackTop = top + 56;
     var selY = top + 54;
     var detailH = els.sheet ? (els.sheet.offsetHeight || 150) : 150;
+    // 展开态每张卡露出的间距：约 0.6 张卡高，固定公式（不依赖会被 render 改写舞台高度）
+    var fanGap = Math.max(PEEK, Math.round(cardH * 0.6));
     return {
       W: W, top: top, cardW: cardW, cardH: cardH,
       H: Math.max(stage.clientHeight || 300, 300),
       stackTop: stackTop, selY: selY, sheetTop: selY + cardH + 22,
-      detailH: detailH, count: els.cards.length
+      detailH: detailH, count: els.cards.length, fanGap: fanGap
     };
   }
 
@@ -427,7 +508,10 @@ window.CC = window.CC || {};
   var api = {
     init: function (opts) {
       opts = opts || {};
-      driver = new Driver({ onSelect: opts.onSelect, onDeselect: opts.onDeselect });
+      driver = new Driver({
+        onSelect: opts.onSelect, onDeselect: opts.onDeselect,
+        onPhase: opts.onPhase, onFocus: opts.onFocus
+      });
       return api;
     },
     attach: function (opts) {
@@ -454,6 +538,11 @@ window.CC = window.CC || {};
       active = App_viewIsWallet();
       render(driver, els);
     },
+    expand: function () {
+      if (!driver || !driver.n) return;
+      driver.auto = false; driver.idleAt = driver.clock; driver.userReset = false;
+      driver.expand(true);
+    },
     select: function (i) {
       if (!driver || !driver.n) return;
       driver.auto = false; driver.idleAt = driver.clock; driver.userReset = false;
@@ -464,6 +553,11 @@ window.CC = window.CC || {};
       driver.auto = false; driver.idleAt = driver.clock; driver.userReset = false;
       driver.deselect(true);
     },
+    moveFocus: function (delta) {
+      if (!driver) return;
+      driver.auto = false; driver.idleAt = driver.clock; driver.userReset = false;
+      driver.moveFocus(delta, true);
+    },
     setActive: function (on) {
       active = !!on;
       if (driver) driver.last = null;    // 切回时避免 dt 突跳
@@ -472,11 +566,12 @@ window.CC = window.CC || {};
       if (!driver || !els.stage) return;
       var m = measure();
       if (!m) return;
-      els.stage.style.height = (m.stackTop + Math.max(0, m.count - 1) * PEEK + m.cardH + 24) + 'px';
       driver.setMetrics(m);
       paintSkin();
     },
-    get selected() { return driver ? driver.selected : -1; }
+    get selected() { return driver ? driver.selected : -1; },
+    get phase() { return driver ? driver.phase : 0; },
+    get focus() { return driver ? driver.focus : 0; }
   };
   CC.walletfan = api;
 })();

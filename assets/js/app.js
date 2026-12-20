@@ -292,7 +292,7 @@
       }).join("") + "</div>" +
       "</div>" +
       '<div class="detail-card" id="deckDetail">' + detailHTML(ids[App.walletIndex]) + "</div>" +
-      '<p class="deck-tip">下拉展开扇形 · 点卡片查看详情 · 点当前卡片编辑 · ← → 键也可以</p>';
+      '<p class="deck-tip">点卡片展开全部 · 上下滑动切换 · 展开后再点卡片看账号</p>';
     if (CC.walletfan) CC.walletfan.attach();
     else { layoutDeck(); bindDeck(); }
   }
@@ -324,12 +324,20 @@
     var ids = S.sortedIdentities();
     if (!ids.length) return;
     i = Math.max(0, Math.min(ids.length - 1, i));
-    if (i === App.walletIndex) return;
     if (CC.walletfan) {
-      // select 会触发 onSelect 回调，同步 App.walletIndex、详情与圆点
-      CC.walletfan.select(i);
+      var phase = CC.walletfan.phase;
+      if (phase === 0) {
+        CC.walletfan.expand();                 // 堆叠态点圆点 → 先展开
+        CC.walletfan.moveFocus(i - CC.walletfan.focus);
+      } else if (phase === 1) {
+        CC.walletfan.moveFocus(i - CC.walletfan.focus);   // 展开态 → 移动焦点
+      } else {
+        if (i === App.walletIndex) return;
+        CC.walletfan.select(i);                // 选中态 → 切换选中卡
+      }
       return;
     }
+    if (i === App.walletIndex) return;
     App.walletIndex = i;
     layoutDeck();
     var d = document.getElementById("deckDetail");
@@ -1596,8 +1604,24 @@
       var tag = (e.target && e.target.tagName) || "";
       if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
       if (App.view === "wallet") {
-        if (e.key === "ArrowLeft") { goCard(App.walletIndex - 1); }
-        else if (e.key === "ArrowRight") { goCard(App.walletIndex + 1); }
+        var up = e.key === "ArrowUp" || e.key === "ArrowLeft";
+        var down = e.key === "ArrowDown" || e.key === "ArrowRight";
+        if (up || down) {
+          var ids = S.sortedIdentities();
+          if (!ids.length) return;
+          e.preventDefault();                 // 方向键不滚动页面
+          var dir = up ? -1 : 1;
+          if (CC.walletfan) {
+            if (CC.walletfan.phase === 2) {
+              var next = CC.walletfan.focus + dir;
+              if (next >= 0 && next < ids.length) CC.walletfan.select(next);
+            } else {
+              CC.walletfan.moveFocus(dir);    // 堆叠/展开态：上下切换焦点卡
+            }
+          } else {
+            goCard(App.walletIndex + dir);
+          }
+        }
       }
     });
 
@@ -1644,6 +1668,11 @@
     }
     if (CC.walletfan) {
       CC.walletfan.init({
+        onFocus: function (i) {
+          App.walletIndex = i;
+          var dots = document.querySelectorAll(".deck-dots .dot");
+          Array.prototype.forEach.call(dots, function (dot, j) { dot.classList.toggle("on", j === i); });
+        },
         onSelect: function (i) {
           var ids = S.sortedIdentities();
           if (!ids[i]) return;
@@ -1652,14 +1681,19 @@
           if (d) d.innerHTML = detailHTML(ids[i]);
           var dots = document.querySelectorAll(".deck-dots .dot");
           Array.prototype.forEach.call(dots, function (dot, j) { dot.classList.toggle("on", j === i); });
-          var cards = document.querySelectorAll("#deckStage .idcard");
-          Array.prototype.forEach.call(cards, function (c, j) { c.classList.toggle("is-current", j === i); });
         },
         onDeselect: function () {
           var dots = document.querySelectorAll(".deck-dots .dot");
           Array.prototype.forEach.call(dots, function (dot) { dot.classList.remove("on"); });
-          var cards = document.querySelectorAll("#deckStage .idcard");
-          Array.prototype.forEach.call(cards, function (c) { c.classList.remove("is-current"); });
+        },
+        onPhase: function (p) {
+          var tip = document.querySelector(".deck-tip");
+          if (tip) {
+            tip.textContent = p === 0 ? "点卡片展开全部 · 上下滑动切换 · 展开后再点卡片看账号"
+              : p === 1 ? "上下滑动切换卡片 · 点一张卡片查看账号"
+              : "点当前卡片或下拉收起 · ↑ ↓ 切换卡片";
+          }
+          App.walletIndex = CC.walletfan.focus;
         }
       });
     }
