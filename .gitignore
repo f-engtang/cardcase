@@ -1,0 +1,15 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# 本地环境
+node_modules/
+.playwright-cli/
+*.log
+
+# 本地数据（不要提交真实账号数据或同步凭据）
+cardcase-backup-*.json
+*.enc.json
