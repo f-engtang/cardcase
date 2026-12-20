@@ -327,6 +327,13 @@ window.CC = window.CC || {};
     var fan = clamp(d.fan);
     var phase = d.phase;
 
+    // 当前舞台高度（随 fan 从堆叠高度插值到展开高度）。必须先算出，
+    // 供下面逐卡可见性判断使用——不能用堆叠态测的 m.H，否则展开态后面的卡会被误隐藏。
+    var stackH = m.stackTop + Math.max(0, m.count - 1) * PEEK + m.cardH + 24;
+    var expandH = m.stackTop + Math.max(0, m.count - 1) * m.fanGap + m.cardH + 24;
+    var detailH = m.selY + m.cardH + 18;
+    var targetH = phase === 2 ? detailH : (stackH + (expandH - stackH) * fan);
+
     for (var i = 0; i < els.cards.length && i < d.n; i++) {
       var card = els.cards[i];
       var tilt = clamp(-d.v[i] * 0.011, -16, 16);
@@ -342,8 +349,10 @@ window.CC = window.CC || {};
       // 堆叠/展开：焦点卡置顶；选中态：选中卡置顶
       var topIdx = phase === 2 ? d.selected : d.focus;
       card.style.zIndex = String(i === topIdx ? 60 : i + 2);
-      // 超出舞台的卡隐藏
-      card.style.opacity = (ty > m.H + 40 || ty + m.cardH < -40) ? '0' : '1';
+      // 超出当前舞台的卡隐藏。堆叠/展开态用动态舞台高度 targetH（展开时舞台会变高），
+      // 选中态非选中卡沉到 m.H 之下仍要隐藏。
+      var boundH = phase === 2 ? m.H : targetH;
+      card.style.opacity = (ty > boundH + 24 || ty + m.cardH < -40) ? '0' : '1';
       card.classList.toggle('is-current', phase === 2 ? i === d.selected : i === d.focus);
       var sh = els.sheens[i];
       if (sh) {
@@ -353,13 +362,7 @@ window.CC = window.CC || {};
     }
 
     // 舞台高度随 phase 收缩：选中态只留卡片高度，详情面板紧跟其后，不再被推到屏幕外
-    if (els.stage) {
-      var stackH = m.stackTop + Math.max(0, m.count - 1) * PEEK + m.cardH + 24;
-      var expandH = m.stackTop + Math.max(0, m.count - 1) * m.fanGap + m.cardH + 24;
-      var detailH = m.selY + m.cardH + 18;
-      var targetH = phase === 2 ? detailH : (stackH + (expandH - stackH) * fan);
-      els.stage.style.height = targetH.toFixed(1) + 'px';
-    }
+    if (els.stage) els.stage.style.height = targetH.toFixed(1) + 'px';
 
     if (els.head) els.head.style.transform = 'translateY(' + (pl * 0.12 * (1 - pc)) + 'px)';
 
