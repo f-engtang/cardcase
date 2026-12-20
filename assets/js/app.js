@@ -212,6 +212,7 @@
       b.classList.toggle("active", b.dataset.view === v);
     });
     if (CC.glassbar) CC.glassbar.setActive(v);
+    if (CC.walletfan) CC.walletfan.setActive(v === "wallet");
     if (v === "wallet") renderWallet();
     else if (v === "accounts") renderAccounts();
     else if (v === "graph") renderGraph();
@@ -291,9 +292,9 @@
       }).join("") + "</div>" +
       "</div>" +
       '<div class="detail-card" id="deckDetail">' + detailHTML(ids[App.walletIndex]) + "</div>" +
-      '<p class="deck-tip">左右滑动或点击两侧卡片翻看 · 点当前卡片可编辑 · ← → 键也可以</p>';
-    layoutDeck();
-    bindDeck();
+      '<p class="deck-tip">下拉展开扇形 · 点卡片查看详情 · 点当前卡片编辑 · ← → 键也可以</p>';
+    if (CC.walletfan) CC.walletfan.attach();
+    else { layoutDeck(); bindDeck(); }
   }
 
   function layoutDeck() {
@@ -324,6 +325,11 @@
     if (!ids.length) return;
     i = Math.max(0, Math.min(ids.length - 1, i));
     if (i === App.walletIndex) return;
+    if (CC.walletfan) {
+      // select 会触发 onSelect 回调，同步 App.walletIndex、详情与圆点
+      CC.walletfan.select(i);
+      return;
+    }
     App.walletIndex = i;
     layoutDeck();
     var d = document.getElementById("deckDetail");
@@ -1596,8 +1602,9 @@
     });
 
     window.addEventListener("resize", U.debounce(function () {
-      if (App.view === "wallet") layoutDeck();
-      else if (App.view === "graph") layoutGraph();
+      if (App.view === "wallet") {
+        if (CC.walletfan) CC.walletfan.refresh(); else layoutDeck();
+      } else if (App.view === "graph") layoutGraph();
     }, 120));
   }
 
@@ -1633,6 +1640,27 @@
           { label: "设置", icon: icon("settings", 16), run: function () { setView("settings"); } },
           { label: "清空数据", icon: icon("trash", 16), run: wipeAll, danger: true }
         ]
+      });
+    }
+    if (CC.walletfan) {
+      CC.walletfan.init({
+        onSelect: function (i) {
+          var ids = S.sortedIdentities();
+          if (!ids[i]) return;
+          App.walletIndex = i;
+          var d = document.getElementById("deckDetail");
+          if (d) d.innerHTML = detailHTML(ids[i]);
+          var dots = document.querySelectorAll(".deck-dots .dot");
+          Array.prototype.forEach.call(dots, function (dot, j) { dot.classList.toggle("on", j === i); });
+          var cards = document.querySelectorAll("#deckStage .idcard");
+          Array.prototype.forEach.call(cards, function (c, j) { c.classList.toggle("is-current", j === i); });
+        },
+        onDeselect: function () {
+          var dots = document.querySelectorAll(".deck-dots .dot");
+          Array.prototype.forEach.call(dots, function (dot) { dot.classList.remove("on"); });
+          var cards = document.querySelectorAll("#deckStage .idcard");
+          Array.prototype.forEach.call(cards, function (c) { c.classList.remove("is-current"); });
+        }
       });
     }
     S.subscribe(function () {

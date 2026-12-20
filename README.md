@@ -12,7 +12,7 @@
 
 | 模块 | 说明 |
 | --- | --- |
-| 卡包 | 每个邮箱 / 手机号是一张 Wallet 风格卡片，左右滑动、点击侧卡、小圆点或 `←` `→` 翻看；手机号渲染成 SIM 卡样式；卡片下方直接列出该身份关联的账号 |
+| 卡包 | 每个邮箱 / 手机号是一张 Wallet 风格卡片，纵向堆叠成彩虹叠卡：下拉弹性展开成扇形、点击卡片抬起并露出号码与账号数，选中后下方升起详情列出关联账号；手机号渲染成 SIM 卡样式；小圆点或 `←` `→` 也能切换。弹簧、240Hz 半隐式 Euler 子步进、错峰刚度与展开时序均移植自 [stringers.io 的 Wallet Stacked Cards Fan 参考实现](https://stringers.io/motion/code/expo/wallet-stacked-cards-fan.tsx)，零依赖实现，见 `assets/js/walletfan.js` |
 | 点选添加 | 内置 **356** 个常用网站 / App（官方品牌色 + 字母徽标，离线可用），支持搜索、分类、多选；选完站点再选身份，最后逐个确认账号名；同一站点可添加多条账号记录；也可以手动添加自定义站点 |
 | 关系图 | 左列身份、右列站点，自动用贝塞尔曲线连线（线色跟随身份卡颜色）；点任意节点只高亮它连着的部分，点空白恢复 |
 | 深浅色 | 深色 / 浅色两套主题，切换时用 View Transitions 从按钮位置做圆形扩散（不支持时自动降级） |
@@ -101,7 +101,7 @@ cardcase/
 欢迎 Issue / PR：
 
 - 补充站点：改 `assets/js/sites.js` 的 `RAW` 数组即可，一行一个站点。
-- 新功能或样式调整：直接改 `assets/css/app.css`、`assets/js/app.js`，没有构建步骤；底栏动效在 `assets/js/glassbar.js`（舞台坐标、弹簧与形变公式都在文件头部有注释）。
+- 新功能或样式调整：直接改 `assets/css/app.css`、`assets/js/app.js`，没有构建步骤；底栏动效在 `assets/js/glassbar.js`、卡包叠卡动效在 `assets/js/walletfan.js`（舞台坐标、弹簧与时序参数都在文件头部有注释）。
 - 提交前建议手动过一遍主要流程（添加账号、翻卡、关系图、隐私模式、导出导入），或参考 `tools/gen-icons.js` 的方式写脚本自测。
 
 ## 开源协议
