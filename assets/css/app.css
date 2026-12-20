@@ -687,6 +687,8 @@ a { color: var(--accent); }
 .acct-hero span { display: block; }
 
 .hint { margin: 12px 0 0; font-size: 12px; line-height: 1.65; color: var(--dim); }
+.hint-link { display: inline-block; margin: -6px 0 14px; font-size: 12.5px; font-weight: 650; color: var(--accent); text-decoration: none; }
+.hint-link:hover { text-decoration: underline; }
 .hint code { font-family: var(--mono); font-size: 11.5px; padding: 1px 5px; border-radius: 6px; background: color-mix(in srgb, var(--text) 7%, transparent); }
 .sync-status {
   margin-top: 12px; padding: 10px 12px; border-radius: 12px;

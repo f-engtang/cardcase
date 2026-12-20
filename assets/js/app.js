@@ -1279,13 +1279,14 @@
           pwdField() +
           '<label class="field"><span class="field-label">GitHub Token（需要 gist 权限）</span>' +
           '<input class="input" id="ghToken" type="password" value="' + esc(s.github.token) + '" placeholder="ghp_… 或 github_pat_…" autocomplete="off" spellcheck="false"></label>' +
+          '<a class="hint-link" href="https://github.com/settings/tokens/new?scopes=gist&description=cardcase-sync" target="_blank" rel="noopener">没有 Token？去 GitHub 创建（已预选 gist 权限）↗</a>' +
           '<label class="field"><span class="field-label">Gist ID（首次上传会自动创建并填回）</span>' +
           '<input class="input" id="ghGist" value="' + esc(s.github.gistId) + '" placeholder="留空即可自动创建私密 Gist" autocomplete="off" spellcheck="false"></label>' +
           '<div class="btn-row">' +
           '<button class="btn primary grow" id="upBtn" type="button">' + icon("upload", 16) + " 加密上传</button>" +
           '<button class="btn ghost grow" id="downBtn" type="button">' + icon("download", 16) + " 下载并恢复</button>" +
           "</div>" +
-          '<p class="hint">在 GitHub → Settings → Developer settings → Personal access tokens 创建一个带 <code>gist</code> 权限的 Token。Token 只保存在这台设备本地；Gist 是私密的，内容还是加密的。</p>' +
+          '<p class="hint">步骤：点上面的链接 → 保持默认的 <code>Tokens (classic)</code> → 在权限列表里勾选 <code>gist</code> → 有效期随便选 → 点 Generate token → 复制生成的 <code>ghp_…</code> 粘贴到上面。Token 只保存在这台设备本地；Gist 是私密的，内容还是加密的。</p>' +
           '<div class="sync-status" id="syncStatus" hidden></div>';
         bindPwd();
         body.querySelector("#ghToken").addEventListener("input", function (e) { s.github.token = e.target.value.trim(); S.save(); });
@@ -1312,6 +1313,7 @@
           pwdField() +
           '<label class="field"><span class="field-label">Gitee 私人令牌（需要 projects 权限）</span>' +
           '<input class="input" id="gtToken" type="password" value="' + esc(s.gitee.token) + '" placeholder="在 Gitee → 设置 → 私人令牌 创建" autocomplete="off" spellcheck="false"></label>' +
+          '<a class="hint-link" href="https://gitee.com/profile/personal_access_tokens" target="_blank" rel="noopener">去 Gitee 创建私人令牌（勾选 projects 权限）↗</a>' +
           '<div class="field-row">' +
           '<label class="field"><span class="field-label">用户名 / 组织</span><input class="input" id="gtOwner" value="' + esc(s.gitee.owner) + '" placeholder="your-name" autocomplete="off" spellcheck="false"></label>' +
           '<label class="field"><span class="field-label">仓库名</span><input class="input" id="gtRepo" value="' + esc(s.gitee.repo) + '" placeholder="cardcase-backup" autocomplete="off" spellcheck="false"></label>' +
