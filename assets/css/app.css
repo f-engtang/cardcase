@@ -24,6 +24,7 @@ html[data-theme="dark"] {
   --glow: .95;
   --card-shadow: 0 18px 40px rgba(0, 0, 0, .45), 0 1px 0 rgba(255, 255, 255, .16) inset;
   --seg-on: #232838;
+  --lg-ink: #EEF0F6;
 }
 
 html[data-theme="light"] {
@@ -43,6 +44,7 @@ html[data-theme="light"] {
   --glow: .42;
   --card-shadow: 0 16px 34px rgba(20, 30, 60, .2), 0 1px 0 rgba(255, 255, 255, .5) inset;
   --seg-on: #FFFFFF;
+  --lg-ink: #151721;
 }
 
 html { -webkit-text-size-adjust: 100%; overflow-x: hidden; }
@@ -175,8 +177,10 @@ a { color: var(--accent); }
 
 /* ── 视图通用 ─────────────────────────────────────────── */
 .view { display: none; }
-.view.active { display: block; animation: viewIn .34s var(--ease); }
-@keyframes viewIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.view.active { display: block; position: relative; z-index: 1; }
+/* 切页退场层：与参考实现的 Pages 退场时序一致（131ms 内缩放/位移/模糊，见 app.js playViewTurn） */
+.view.leaving { display: block; position: absolute; left: 0; right: 0; top: 0; z-index: 0; pointer-events: none; }
+#main { position: relative; }
 
 .view-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
 .h2 { margin: 0; font-size: 24px; letter-spacing: -.02em; }
@@ -482,39 +486,155 @@ a { color: var(--accent); }
 .about p { margin: 8px 0; font-size: 13.5px; line-height: 1.7; }
 .about .panel-title { margin-bottom: 2px; }
 
-/* ── 底部导航 ─────────────────────────────────────────── */
-.tabbar {
-  position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
+/* ── 液态玻璃悬浮底栏（Liquid Glass Floating Tab Bar）────
+   舞台 324×206：底栏玻璃 230×60（x 12..242，y 146..206），加号 60×60 圆心 (282,176)，
+   抽屉 230×206 自底栏向上展开；尺寸、弹簧、时序与参考实现一致，由 assets/js/glassbar.js 驱动。 */
+.lg-dock {
+  position: fixed;
+  left: 50%;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  width: 324px;
+  height: 206px;
+  margin-left: -162px;
   z-index: 70;
-  display: flex; align-items: center; gap: 2px;
-  width: min(520px, calc(100vw - 28px));
-  padding: 8px 10px;
-  border-radius: 26px;
-  background: color-mix(in srgb, var(--panel) 88%, transparent);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(22px) saturate(1.4);
-  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transform: scale(var(--lg-scale, 1));
+  transform-origin: 50% 100%;
 }
-.tab {
-  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
-  padding: 8px 0; border: 0; border-radius: 16px;
-  background: none; color: var(--dim);
-  font-size: 11px; font-weight: 600; cursor: pointer;
-  transition: color .2s, background .2s;
+.lg-rail, .lg-add {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0;
+  padding: 0;
+  background: rgba(0, 0, 0, .045);
+  -webkit-backdrop-filter: blur(14px) saturate(1.55);
+  backdrop-filter: blur(14px) saturate(1.55);
+  box-shadow:
+    0 calc(var(--lg-depth, 7) * .8px) calc(var(--lg-depth, 7) * 1px) rgba(0, 0, 0, .55),
+    0 calc(var(--lg-depth, 7) * .5px) calc(2px + var(--lg-depth, 7) * .41px) rgba(15, 21, 50, .19);
+  overflow: hidden;
+  will-change: transform, width, height, border-radius;
 }
-.tab.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.tab-add {
-  flex: 0 0 54px; height: 54px; margin: 0 4px;
+.lg-rail { width: 230px; height: 60px; border-radius: 30px; pointer-events: auto; cursor: grab; touch-action: none; }
+.lg-rail:active { cursor: grabbing; }
+.lg-add {
+  width: 60px; height: 60px; border-radius: 30px;
   display: grid; place-items: center;
-  border: 0; border-radius: 50%; color: #fff;
-  background: linear-gradient(140deg, var(--accent), var(--accent-2));
-  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 45%, transparent);
-  cursor: pointer;
-  transition: transform .2s var(--ease);
+  color: var(--lg-ink, #151721);
+  cursor: pointer; pointer-events: auto; touch-action: none;
+  --lg-light: .31; --lg-depth: 8; --lg-frost: .32;
+  will-change: transform;
 }
-.tab-add:active { transform: scale(.93); }
+.lg-add-ico { position: relative; display: grid; place-items: center; will-change: transform; }
+
+/* 玻璃表面五层：雾化 / 白色渐变 / 随镜片移动的高光带 / 外描边 / 内描边 */
+.lg-frost, .lg-tint, .lg-sweep, .lg-rim, .lg-rim-in { position: absolute; pointer-events: none; }
+.lg-frost, .lg-tint, .lg-sweep { inset: 0; border-radius: inherit; }
+.lg-frost { background: rgba(255, 255, 255, .55); opacity: var(--lg-frost, .22); }
+.lg-tint {
+  background: linear-gradient(180deg,
+    rgba(255, 255, 255, .65) 0%,
+    rgba(255, 255, 255, .29) 23%,
+    rgba(255, 255, 255, .24) 64%,
+    rgba(230, 240, 255, .40) 100%);
+}
+.lg-sweep {
+  background: linear-gradient(97deg,
+    rgba(255, 255, 255, 0) calc((var(--lg-light, .5) - .30) * 100%),
+    rgba(255, 255, 255, .20) calc(var(--lg-light, .5) * 100%),
+    rgba(255, 255, 255, 0) calc((var(--lg-light, .5) + .30) * 100%));
+}
+.lg-rim, .lg-rim-in {
+  inset: 0;
+  border-radius: inherit;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.lg-rim { padding: 1.15px; background: linear-gradient(135deg, #fff, rgba(255, 255, 255, .30), rgba(255, 255, 255, .87)); }
+.lg-rim-in {
+  inset: 1.6px; padding: 1px; border-radius: 26px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .54), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, .10));
+}
+
+html[data-theme="dark"] .lg-rail,
+html[data-theme="dark"] .lg-add {
+  background: rgba(10, 13, 22, .40);
+  box-shadow:
+    0 calc(var(--lg-depth, 7) * .8px) calc(var(--lg-depth, 7) * 1px) rgba(0, 0, 0, .62),
+    0 calc(var(--lg-depth, 7) * .5px) calc(2px + var(--lg-depth, 7) * .41px) rgba(2, 4, 12, .42);
+}
+html[data-theme="dark"] .lg-tint {
+  background: linear-gradient(180deg,
+    rgba(255, 255, 255, .15) 0%,
+    rgba(255, 255, 255, .07) 26%,
+    rgba(255, 255, 255, .04) 64%,
+    rgba(150, 180, 255, .10) 100%);
+}
+html[data-theme="dark"] .lg-frost { background: rgba(16, 20, 32, .62); }
+html[data-theme="dark"] .lg-sweep {
+  background: linear-gradient(97deg,
+    rgba(255, 255, 255, 0) calc((var(--lg-light, .5) - .30) * 100%),
+    rgba(255, 255, 255, .11) calc(var(--lg-light, .5) * 100%),
+    rgba(255, 255, 255, 0) calc((var(--lg-light, .5) + .30) * 100%));
+}
+html[data-theme="dark"] .lg-rim-in {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .40), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, .28));
+}
+html[data-theme="dark"] .lg-lens-shade { background: #000; }
+
+/* 标签图标：位置 / 缩放 / 倾角 / 填充切换由 glassbar.js 逐帧写入 */
+.lg-tab {
+  position: absolute; left: 0; top: 0;
+  width: 38px; height: 38px; padding: 0;
+  display: grid; place-items: center;
+  border: 0; border-radius: 12px; background: none;
+  color: var(--lg-ink, #151721);
+  cursor: pointer; pointer-events: auto; touch-action: none;
+  will-change: transform, opacity;
+}
+.lg-tab-o, .lg-tab-f { position: absolute; inset: 0; display: grid; place-items: center; }
+.lg-tab-o { color: var(--lg-ink, #151721); }
+.lg-tab-f { color: var(--accent); opacity: 0; }
+.lg-tab svg { display: block; width: 21px; height: 21px; }
+
+/* 镜片：接触阴影 → 底层真实背景采样 → 上层 canvas 画折射与高光 */
+.lg-lens-shade { position: absolute; left: 0; top: 0; border-radius: 50%; background: var(--lg-shade, #102044); filter: blur(6px); opacity: 0; pointer-events: none; will-change: transform, opacity, width, height; }
+.lg-lens, .lg-lens-back { position: absolute; left: 0; top: 0; pointer-events: none; }
+.lg-lens { width: 176px; height: 124px; will-change: transform, opacity; }
+.lg-lens-back {
+  -webkit-backdrop-filter: blur(1.2px) saturate(1.8) brightness(1.06);
+  backdrop-filter: blur(1.2px) saturate(1.8) brightness(1.06);
+  will-change: transform, width, height, clip-path;
+}
+
+/* 抽屉：加号展开后的快捷动作，裁剪形状跟随玻璃外形，逐个错峰入场 */
+.lg-actions { position: absolute; inset: 0; visibility: hidden; pointer-events: none; will-change: clip-path; }
+.lg-act {
+  position: absolute; left: 0; top: 0;
+  width: 51px; height: 52px; margin: -26px 0 0 -25.5px; padding: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  border: 0; background: none; color: var(--lg-ink, #151721);
+  font-size: 9px; font-weight: 600; line-height: 1.2;
+  cursor: pointer; pointer-events: auto; opacity: 0;
+  will-change: transform, opacity;
+}
+.lg-act-ico {
+  width: 38px; height: 34px; flex: none;
+  border-radius: 12px; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .60);
+  transition: background .12s;
+}
+.lg-act.pressed .lg-act-ico { background: rgba(255, 255, 255, .98); }
+.lg-act-label { white-space: nowrap; }
+.lg-act.danger { color: var(--danger); }
+html[data-theme="dark"] .lg-act-ico { background: rgba(255, 255, 255, .12); }
+html[data-theme="dark"] .lg-act.pressed .lg-act-ico { background: rgba(255, 255, 255, .26); }
 
 /* ── 面板（Sheet） ────────────────────────────────────── */
 #sheetRoot { position: fixed; inset: 0; z-index: 200; pointer-events: none; }

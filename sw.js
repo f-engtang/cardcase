@@ -1,5 +1,5 @@
 /* 卡匣 · Service Worker：静态资源离线缓存（stale-while-revalidate） */
-var VERSION = "cardcase-v1.0.2";
+var VERSION = "cardcase-v1.1.0";
 var ASSETS = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ var ASSETS = [
   "./assets/js/crypto.js",
   "./assets/js/store.js",
   "./assets/js/sync.js",
+  "./assets/js/glassbar.js",
   "./assets/js/app.js",
   "./icons/icon.svg",
   "./icons/icon-192.png",

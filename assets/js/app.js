@@ -128,6 +128,13 @@
     var label = S.undo();
     if (label) toast("已撤销：" + label);
   }
+  function togglePrivacy() {
+    S.update(function (s) { s.settings.privacy = !s.settings.privacy; }, { undo: false });
+    toast(state.settings.privacy ? "隐私模式已开启，截图分享更安心" : "隐私模式已关闭");
+  }
+  function toggleTheme(ev) {
+    setThemeWithReveal(state.settings.theme === "dark" ? "light" : "dark", ev);
+  }
 
   // ── 顶部栏 / 横幅 ───────────────────────────────────────
   function syncTopbar() {
@@ -159,19 +166,52 @@
   }
 
   // ── 视图调度 ────────────────────────────────────────────
+  var VIEW_ORDER = ["wallet", "accounts", "graph", "settings"];
+  // 切页时序取自液态玻璃底栏的参考实现（Pages / Motion.select）：
+  // 旧页 0→131ms 退出（缩放 1-0.064、位移 ∓20px、0→90ms 模糊到 5px）；
+  // 新页 46ms 起 85ms 淡入，67→164ms 模糊 3.6px→0。ramp = smoothstep = cubic-bezier(1/3,0,2/3,1)。
+  function playViewTurn(prev, next) {
+    if (prev === next) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var oldEl = document.getElementById("view-" + prev);
+    var newEl = document.getElementById("view-" + next);
+    var dir = (VIEW_ORDER.indexOf(next) > VIEW_ORDER.indexOf(prev)) ? 1 : -1;
+    var smooth = "cubic-bezier(0.3333, 0, 0.6667, 1)";
+    if (!newEl || !newEl.animate) return;
+    if (oldEl) {
+      oldEl.classList.add("leaving");
+      var a1 = oldEl.animate([
+        { opacity: 1, transform: "scale(1) translateX(0px)" },
+        { opacity: 0, transform: "scale(0.936) translateX(" + (-dir * 20) + "px)" }
+      ], { duration: 131, easing: smooth, fill: "forwards" });
+      var a2 = oldEl.animate([{ filter: "blur(0px)" }, { filter: "blur(5px)" }], { duration: 90, easing: smooth, fill: "forwards" });
+      // 结束后必须取消（而不是只移除 class），否则 forwards 填充会把该视图永久留在退场末态
+      a1.onfinish = function () {
+        oldEl.classList.remove("leaving");
+        a1.cancel();
+        a2.cancel();
+      };
+      a1.oncancel = function () { oldEl.classList.remove("leaving"); };
+    }
+    newEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 85, delay: 46, easing: smooth, fill: "backwards" });
+    newEl.animate([{ filter: "blur(3.6px)" }, { filter: "blur(0px)" }], { duration: 97, delay: 67, easing: smooth, fill: "backwards" });
+  }
   function setView(v) {
+    var prev = App.view;
     App.view = v;
     renderView();
     window.scrollTo(0, 0);
+    playViewTurn(prev, v);
   }
   function renderView() {
     var v = App.view;
     document.querySelectorAll(".view").forEach(function (el) {
       el.classList.toggle("active", el.id === "view-" + v);
     });
-    document.querySelectorAll(".tab").forEach(function (b) {
+    document.querySelectorAll(".lg-tab").forEach(function (b) {
       b.classList.toggle("active", b.dataset.view === v);
     });
+    if (CC.glassbar) CC.glassbar.setActive(v);
     if (v === "wallet") renderWallet();
     else if (v === "accounts") renderAccounts();
     else if (v === "graph") renderGraph();
@@ -728,7 +768,7 @@
       '<h3 class="panel-title">关于卡匣</h3>' +
       "<p>卡匣是一个离线优先的账号收纳工具：邮箱和手机号做成 Wallet 风格卡片，网站账号挂在身份下面，关系一目了然。</p>" +
       '<p class="muted small">数据保存在浏览器 localStorage 中，不会上传到任何服务器。可选同步使用你自己的 GitHub Gist 或 Gitee 仓库，内容在本地用 AES-256-GCM 加密后才离开设备。清除浏览器数据会丢失本地记录，建议定期导出备份。</p>' +
-      '<p class="muted small">版本 1.0.0 · 可添加到主屏幕，离线可用</p>' +
+      '<p class="muted small">版本 1.1.0 · 可添加到主屏幕，离线可用</p>' +
       "</section>";
 
     el.querySelectorAll("#themeSeg button").forEach(function (b) {
@@ -1499,10 +1539,7 @@
       case "clear-sample": clearSample(); break;
       case "wipe": wipeAll(); break;
       case "dismiss-banner": App.bannerDismissed = true; renderBanner(); break;
-      case "toggle-privacy":
-        S.update(function (s) { s.settings.privacy = !s.settings.privacy; }, { undo: false });
-        toast(state.settings.privacy ? "隐私模式已开启，截图分享更安心" : "隐私模式已关闭");
-        break;
+      case "toggle-privacy": togglePrivacy(); break;
       case "toggle-favicon":
         S.update(function (s) { s.settings.useFavicon = !s.settings.useFavicon; }, { undo: false });
         break;
@@ -1530,21 +1567,19 @@
     });
 
     var bp = document.getElementById("btnPrivacy");
-    if (bp) bp.addEventListener("click", function () {
-      S.update(function (s) { s.settings.privacy = !s.settings.privacy; }, { undo: false });
-    });
+    if (bp) bp.addEventListener("click", togglePrivacy);
     var bt = document.getElementById("btnTheme");
-    if (bt) bt.addEventListener("click", function (e) {
-      setThemeWithReveal(state.settings.theme === "dark" ? "light" : "dark", e);
-    });
+    if (bt) bt.addEventListener("click", function (e) { toggleTheme(e); });
     var bs = document.getElementById("btnSync");
     if (bs) bs.addEventListener("click", openSyncSheet);
-    var ba = document.getElementById("btnAdd");
-    if (ba) ba.addEventListener("click", function () { openAddSheet(); });
-
-    document.querySelectorAll(".tab[data-view]").forEach(function (b) {
-      b.addEventListener("click", function () { setView(b.dataset.view); });
-    });
+    // 底栏（标签、加号、拖拽与快捷抽屉）由 CC.glassbar 接管；这里只保留加载失败时的兜底
+    if (!CC.glassbar) {
+      var ba = document.getElementById("btnAdd");
+      if (ba) ba.addEventListener("click", function () { openAddSheet(); });
+      document.querySelectorAll(".lg-tab[data-view]").forEach(function (b) {
+        b.addEventListener("click", function () { setView(b.dataset.view); });
+      });
+    }
 
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape") {
@@ -1582,6 +1617,24 @@
     state = S.state;
     applyTheme(state.settings.theme);
     bindGlobal();
+    if (CC.glassbar) {
+      CC.glassbar.init({
+        onSelect: function (view) { setView(view); },
+        actions: [
+          { label: "新建身份", icon: icon("card", 16), run: function () { openIdentitySheet(null); } },
+          { label: "添加账号", icon: icon("layers", 16), run: function () { openAddSheet(); } },
+          { label: "同步备份", icon: icon("cloud", 16), run: openSyncSheet },
+          { label: "导出备份", icon: icon("download", 16), run: exportJSON },
+          { label: "导入备份", icon: icon("upload", 16), run: importJSON },
+          { label: "隐私模式", icon: icon("eye", 16), run: togglePrivacy },
+          { label: "切换主题", icon: icon("sun", 16), run: toggleTheme },
+          { label: "撤销", icon: icon("undo", 16), run: doUndo },
+          { label: "清除示例", icon: icon("sparkle", 16), run: clearSample },
+          { label: "设置", icon: icon("settings", 16), run: function () { setView("settings"); } },
+          { label: "清空数据", icon: icon("trash", 16), run: wipeAll, danger: true }
+        ]
+      });
+    }
     S.subscribe(function () {
       state = S.state;
       syncTopbar();
