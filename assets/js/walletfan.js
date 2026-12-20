@@ -69,24 +69,28 @@ window.CC = window.CC || {};
     this.m = null;
   }
 
-  Driver.prototype.setMetrics = function (m) {
+  // keepState=true（resize/refresh）：保留当前位置与弹簧状态，只更新尺寸，
+  // 否则滚动时地址栏收缩触发 resize 会把卡片重置到堆叠位置再弹回 → 背景抽搐。
+  Driver.prototype.setMetrics = function (m, keepState) {
     this.m = m;
     var prevSel = this.selected;
+    var prevN = this.n;
     this.n = m.count;
-    this.y = []; this.v = []; this.sc = []; this.scv = [];
-    for (var i = 0; i < this.n; i++) {
-      this.y.push(m.stackTop + i * PEEK);
-      this.v.push(0);
-      this.sc.push(1);
-      this.scv.push(0);
+    if (!keepState || prevN !== this.n) {
+      this.y = []; this.v = []; this.sc = []; this.scv = [];
+      for (var i = 0; i < this.n; i++) {
+        this.y.push(m.stackTop + i * PEEK);
+        this.v.push(0); this.sc.push(1); this.scv.push(0);
+      }
+      this.fan = this.phase === 0 ? 0 : 1; this.fanV = 0;
+      this.sheet = this.phase === 2 ? 1 : 0; this.sheetV = 0;
+    } else {
+      this.y.length = this.n; this.v.length = this.n;
+      this.sc.length = this.n; this.scv.length = this.n;
     }
     this.selected = prevSel >= 0 && prevSel < this.n ? prevSel : -1;
     if (this.phase === 2 && this.selected < 0) this.phase = 0;
     this.focus = clamp(this.focus, 0, Math.max(0, this.n - 1));
-    this.fan = this.phase === 0 ? 0 : 1;
-    this.fanV = 0;
-    this.sheet = this.phase === 2 ? 1 : 0;
-    this.sheetV = 0;
     this.pull = 0;
   };
 
@@ -576,7 +580,7 @@ window.CC = window.CC || {};
       if (!driver || !els.stage) return;
       var m = measure();
       if (!m) return;
-      driver.setMetrics(m);
+      driver.setMetrics(m, true);   // resize 时保留卡片位置，避免抽搐
       paintSkin();
     },
     get selected() { return driver ? driver.selected : -1; },
