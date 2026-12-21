@@ -19,6 +19,7 @@
 | 隐私模式 | 一键把邮箱、手机号、账号名全部打码（`zh•••@example.com` / `138 **** 8000` / `z••••`），截图分享不泄露 |
 | 加密同步（可选） | 用同步密码在本地 `PBKDF2-SHA256(210k) → AES-256-GCM` 加密，再存进你自己的 GitHub 私密 Gist / Gitee 仓库 / 本地加密文件 |
 | 液态玻璃底栏 | 悬浮玻璃底栏 + 可拖拽的透明玻璃镜片：镜片会吸住当前标签、随速度拉长/挤压并折射下方内容，选中标签显示文字与填充态图标；点右侧加号，玻璃底栏会向上展开成快捷抽屉（新建身份、添加账号、同步、导入导出、隐私、主题、撤销等 11 个动作逐个错峰入场）。弹簧、240Hz 定步长、形变与切页时序均移植自 [stringers.io 的 Liquid Glass Floating Tab Bar 参考实现](https://stringers.io/motion/code/swiftui/liquid-glass-floating-tabbar.swift)，零依赖实现，见 `assets/js/glassbar.js`；镜片的配色、尺寸与折射强度按本项目深浅主题做了本地化调校，保持无色透明质感 |
+| 网格 ↔ 列表丝滑重排 | 账号页右上角的胶囊开关可在两列网格卡片与单列列表间切换：每张卡片沿 `sin(πt)` 弧线飞行（平移 + 3.2° 倾转 + 5% 呼吸缩放）、圆角 17px↔13px 连续插值、文字中途"呼吸"发光、逐卡 55ms 错峰；FLIGHT(102.7/15.0)、CONTROL(246.7/25.1)、PRESS(584/33.8) 三组弹簧与飞行、错峰时序均移植自 [stringers.io 的 Grid-to-List Layout Morph 参考实现](https://stringers.io/motion/code/expo/grid-to-list-layout-morph.tsx)，零依赖实现，见 `assets/js/layoutmorph.js`。拖动排序在列表模式下照常可用 |
 | 其他 | 拖动排序（账号列表左侧手柄）、删除可撤销（Toast 里点撤销）、JSON 导入导出、离线可用、可添加到主屏幕 |
 
 ## 快速开始
@@ -101,7 +102,7 @@ cardcase/
 欢迎 Issue / PR：
 
 - 补充站点：改 `assets/js/sites.js` 的 `RAW` 数组即可，一行一个站点。
-- 新功能或样式调整：直接改 `assets/css/app.css`、`assets/js/app.js`，没有构建步骤；底栏动效在 `assets/js/glassbar.js`、卡包叠卡动效在 `assets/js/walletfan.js`（舞台坐标、弹簧与时序参数都在文件头部有注释）。
+- 新功能或样式调整：直接改 `assets/css/app.css`、`assets/js/app.js`，没有构建步骤；底栏动效在 `assets/js/glassbar.js`、卡包叠卡动效在 `assets/js/walletfan.js`、账号页网格↔列表重排在 `assets/js/layoutmorph.js`（舞台坐标、弹簧与时序参数都在文件头部有注释）。
 - 提交前建议手动过一遍主要流程（添加账号、翻卡、关系图、隐私模式、导出导入），或参考 `tools/gen-icons.js` 的方式写脚本自测。
 
 ## 开源协议

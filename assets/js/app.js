@@ -46,10 +46,12 @@
     walletIndex: 0,
     acctQuery: "",
     acctFilter: "all",
+    acctMode: "list", // 账号页布局：list / grid（网格↔列表丝滑重排）
     graphFocus: null,
     bannerDismissed: false
   };
   var syncPwd = ""; // 仅存于当前页面内存
+  var morph = null; // CC.layoutmorph 控制器
 
   // ── 小工具 ──────────────────────────────────────────────
   function readableInk(hex) {
@@ -399,6 +401,22 @@
   }
 
   // ── 账号列表 ────────────────────────────────────────────
+  // 网格 / 列表切换（参考 stringers.io Grid-to-List Layout Morph 的 ModeSwitch）
+  function layoutSwitchHTML() {
+    var grid = '<svg width="13.6" height="13.6" viewBox="0 0 13.6 13.6" fill="currentColor" aria-hidden="true">' +
+      '<rect x="0" y="0" width="5.6" height="5.6" rx="1.7"/><rect x="8" y="0" width="5.6" height="5.6" rx="1.7"/>' +
+      '<rect x="0" y="8" width="5.6" height="5.6" rx="1.7"/><rect x="8" y="8" width="5.6" height="5.6" rx="1.7"/></svg>';
+    var list = '<svg width="14" height="13.6" viewBox="0 0 14 13.6" fill="currentColor" aria-hidden="true">' +
+      [0, 5.4, 10.8].map(function (y) {
+        return '<rect x="0" y="' + y + '" width="2.8" height="2.8" rx="1"/><rect x="5" y="' + y + '" width="9" height="2.8" rx="1.4"/>';
+      }).join("") + "</svg>";
+    return '<div class="lm-switch" id="acctModeSwitch" role="group" aria-label="视图布局">' +
+      '<span class="lm-thumb" aria-hidden="true"></span>' +
+      '<button class="lm-seg' + (App.acctMode === "grid" ? " on" : "") + '" data-mode="grid" type="button" aria-label="网格视图">' + grid + "</button>" +
+      '<button class="lm-seg' + (App.acctMode === "list" ? " on" : "") + '" data-mode="list" type="button" aria-label="列表视图">' + list + "</button>" +
+      "</div>";
+  }
+
   function rowHTML(a) {
     var id = S.identityById(a.identityId);
     var p = state.settings.privacy;
@@ -421,7 +439,8 @@
     var p = state.settings.privacy;
     el.innerHTML = '<div class="view-head">' +
       '<div><h2 class="h2">账号</h2><p class="sub">共 ' + state.accounts.length + " 条 · 拖动左侧手柄可排序</p></div>" +
-      '<button class="btn primary sm" data-act="add-account" type="button">' + icon("plus", 15) + " 添加</button>" +
+      '<div class="head-actions">' + layoutSwitchHTML() +
+      '<button class="btn primary sm" data-act="add-account" type="button">' + icon("plus", 15) + " 添加</button></div>" +
       "</div>" +
       '<div class="search-box">' + icon("search", 16) +
       '<input id="acctSearch" type="search" placeholder="搜索站点 / 账号名 / 邮箱" value="' + esc(App.acctQuery) + '" autocomplete="off" spellcheck="false"></div>' +
@@ -435,12 +454,13 @@
       "</div>" +
       '<ul class="acct-list" id="acctList"></ul>' +
       '<div class="empty" id="acctEmpty" hidden></div>';
+    if (morph) morph.setSwitch(document.getElementById("acctModeSwitch"));
     renderAcctList();
     var ul = document.getElementById("acctList");
     makeSortable(ul, {
       itemSelector: ".acct-row",
       handleSelector: ".grip",
-      enabled: function () { return App.acctFilter === "all" && !App.acctQuery.trim(); },
+      enabled: function () { return App.acctMode === "list" && App.acctFilter === "all" && !App.acctQuery.trim(); },
       onReorder: function (order) {
         S.update(function () { S.reorderAccounts(order); }, { undo: false });
       }
@@ -460,6 +480,8 @@
     });
     ul.innerHTML = list.map(rowHTML).join("");
     ul.classList.toggle("filtered", App.acctFilter !== "all" || !!q);
+    ul.classList.toggle("is-grid", App.acctMode === "grid");
+    if (morph) morph.attach(ul, ".acct-row");
     var empty = document.getElementById("acctEmpty");
     if (!empty) return;
     if (!list.length) {
@@ -1720,6 +1742,24 @@
               : "点当前卡片或下拉收起 · ↑ ↓ 切换卡片";
           }
           App.walletIndex = CC.walletfan.focus;
+        }
+      });
+    }
+    if (CC.layoutmorph) {
+      morph = CC.layoutmorph.init({
+        mode: App.acctMode,
+        auto: false, // 不自动演示，用户手动切换
+        onMode: function (mode) {
+          App.acctMode = mode;
+          var sw = document.getElementById("acctModeSwitch");
+          if (sw) {
+            Array.prototype.forEach.call(sw.querySelectorAll(".lm-seg"), function (b) {
+              b.classList.toggle("on", b.getAttribute("data-mode") === mode);
+            });
+          }
+          var sub = document.querySelector("#view-accounts .sub");
+          if (sub) sub.textContent = "共 " + state.accounts.length + " 条 · " +
+            (mode === "grid" ? "点右上角按钮切回列表 · 拖动排序请在列表中操作" : "拖动左侧手柄可排序");
         }
       });
     }

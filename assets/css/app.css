@@ -421,6 +421,66 @@ a { color: var(--accent); }
 .acct-list.sorting .acct-row:not(.dragging) { transition: transform .2s ease; }
 .acct-list.filtered .grip { opacity: .28; pointer-events: none; }
 
+/* ── 网格 ↔ 列表丝滑重排（Grid-to-List Layout Morph）────
+ * 圆角与参考 sizeAt 一致：网格 17px → 列表 13px，动画结束回到 CSS 值无跳变 */
+.acct-row { border-radius: 13px; }
+.sort-ph { border-radius: 13px; }
+
+.head-actions { display: flex; align-items: center; gap: 10px; }
+
+.lm-switch {
+  position: relative; display: inline-flex; align-items: center; flex: none;
+  height: 32px; padding: 3px; border-radius: 999px;
+  background: color-mix(in srgb, var(--panel-2) 88%, transparent);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, .10);
+  touch-action: pan-y;
+}
+.lm-thumb {
+  position: absolute; top: 3px; left: 3px;
+  width: 38px; height: 24px; border-radius: 999px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 16%, transparent), color-mix(in srgb, var(--text) 7%, transparent));
+  border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .14);
+  pointer-events: none;
+}
+.lm-seg {
+  position: relative; z-index: 1;
+  display: inline-grid; place-items: center;
+  width: 38px; height: 24px; flex: none;
+  border: 0; background: none; padding: 0;
+  color: var(--text); cursor: pointer;
+  opacity: .42; transform: scale(.9);
+}
+.lm-seg.on { color: var(--text); }
+.lm-seg:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 1px; border-radius: 8px; }
+
+/* 网格模式：2 列卡片，图标放大、手柄隐藏、编辑按钮收进右上角 */
+.acct-list.is-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.acct-list.is-grid .acct-row {
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px 14px 14px;
+  min-height: 148px;
+  border-radius: 17px;
+}
+.acct-list.is-grid .grip { display: none; }
+.acct-list.is-grid .site-ico { width: 48px; height: 48px; border-radius: 14px; font-size: 17px; }
+.acct-list.is-grid .acct-info { width: 100%; }
+.acct-list.is-grid .acct-name { font-size: 15px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.acct-list.is-grid .acct-meta { white-space: normal; }
+.acct-list.is-grid .icon-btn { position: absolute; top: 10px; right: 10px; }
+@media (max-width: 420px) {
+  .acct-list.is-grid .acct-row { min-height: 132px; padding: 14px 12px 12px; }
+  .acct-list.is-grid .site-ico { width: 42px; height: 42px; }
+}
+
 /* ── 空状态 ───────────────────────────────────────────── */
 .empty { padding: 40px 20px; text-align: center; color: var(--dim); }
 .empty-ico {
