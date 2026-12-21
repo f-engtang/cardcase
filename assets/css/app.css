@@ -240,8 +240,18 @@ a { color: var(--accent); }
 /* is-peek：紧跟焦点卡、顶部被其不透明卡面盖住的卡，徽章下移到真正露出的区间。
    top 由 walletfan 按卡高动态写入；移到左侧避开右上角 SIM 芯片 / @ 水印 */
 .idcard-count.is-peek { top: 128px; }
-/* 焦点卡底部已有完整账号数，隐藏常驻徽章避免重复 */
-.idcard.is-current .idcard-count { opacity: 0; }
+/* 折叠卡常驻身份值：露出的顶部也能看到身份名称（脱敏后的邮箱/手机号） */
+.idcard-peek-value {
+  position: absolute; left: 22px; top: 92px; z-index: 3;
+  font-size: 12px; font-weight: 600; letter-spacing: .01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 74%;
+  opacity: .9; transition: opacity .3s ease, top .18s ease;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, .28);
+}
+.idcard-peek-value.is-peek { top: 164px; left: auto; right: 22px; text-align: right; max-width: 56%; }
+/* 焦点卡底部已有完整身份值 + 账号数，隐藏常驻徽章避免重复 */
+.idcard.is-current .idcard-count,
+.idcard.is-current .idcard-peek-value { opacity: 0; }
 .idcard-value {
   position: absolute; left: 22px; right: 22px; bottom: 62px; z-index: 2;
   font-size: clamp(17px, 4.6vw, 21px); font-weight: 750; letter-spacing: -.01em;
@@ -792,6 +802,17 @@ html[data-theme="dark"] .lg-act.pressed .lg-act-ico { background: rgba(255, 255,
   transition: transform .18s var(--ease), border-color .18s, background .18s, box-shadow .18s;
 }
 .site-cell:hover { border-color: var(--line-2); transform: translateY(-2px); }
+/* 已添加过的站点：置灰提示，仍可选（同一站点可挂多个账号） */
+.site-cell.used { opacity: .5; filter: grayscale(1); }
+.site-cell.used .site-name { color: var(--dim); }
+.site-used {
+  position: absolute; top: 4px; left: 4px;
+  font-size: 8px; line-height: 1; font-weight: 700;
+  padding: 2px 4px; border-radius: 5px;
+  background: color-mix(in srgb, var(--panel-2) 88%, var(--text) 12%);
+  color: var(--dim);
+}
+.site-cell.used.on { opacity: 1; filter: none; }
 .site-cell.on {
   border-color: color-mix(in srgb, var(--accent) 65%, transparent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);

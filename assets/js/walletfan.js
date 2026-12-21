@@ -360,13 +360,19 @@ window.CC = window.CC || {};
       card.classList.toggle('is-current', phase === 2 ? i === d.selected : i === d.focus);
       // 紧贴焦点卡下方的那张卡，其顶部被焦点卡不透明卡面盖住，账号数徽章需下移到真正露出的区间
       var cnt = card.querySelector('.idcard-count');
+      var peek = phase !== 2 && i === d.focus + 1;
+      // 焦点卡（置顶且不透明）盖住本卡顶部约 (cardH - fanGap)；可见带从那里往下，
+      // 且焦点居中时本卡更靠近屏幕底栏，故取可见带上沿+余量，避免被底栏或下一张卡遮挡。
+      var peekTop = Math.round((m.cardH - m.fanGap) + 2);
       if (cnt) {
-        var peek = phase !== 2 && i === d.focus + 1;
         cnt.classList.toggle('is-peek', peek);
-        // 焦点卡（置顶且不透明）盖住本卡顶部约 (cardH - fanGap)；可见带从那里往下，
-        // 且焦点居中时本卡更靠近屏幕底栏，故取可见带上沿+余量，避免被底栏或下一张卡遮挡。
-        if (peek) cnt.style.top = Math.round((m.cardH - m.fanGap) + 2) + 'px';
-        else cnt.style.top = '';
+        cnt.style.top = peek ? peekTop + 'px' : '';
+      }
+      var peekVal = card.querySelector('.idcard-peek-value');
+      if (peekVal) {
+        peekVal.classList.toggle('is-peek', peek);
+        // 可见带窄（尤其手机）：身份值与账号徽章同一行、分列左右，避免堆叠超出露出区
+        peekVal.style.top = peek ? peekTop + 'px' : '';
       }
       var sh = els.sheens[i];
       if (sh) {
