@@ -30,7 +30,7 @@
   var USER_PAUSE = 4000; // 用户交互后暂停自动循环
   var SEG_W = 38;        // 模式开关滑块行程
   var DEG = Math.PI / 180;
-  var STAGGER_CAP = 5;   // 仅对超过 4 条的列表限流错峰（参数本身仍是 55ms，避免 N×55ms 过长）
+  var STAGGER_CAP = 3;   // 大列表错峰档位上限：参考只有 4 张卡，最大等待即 3×55=165ms，大列表保持同一上限
   var EPS = 0.0008;
 
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
@@ -112,6 +112,7 @@
     this._tick = this._tick.bind(this);
     this._onDown = this._onDown.bind(this);
     this._onUp = this._onUp.bind(this);
+    this._onMove = this._onMove.bind(this);
     this._onResize = this._onResize.bind(this);
     if (this.auto) this._startLoop();
   }
@@ -142,6 +143,7 @@
     this._applyStatic();
     if (!this._bound) {
       container.addEventListener("pointerdown", this._onDown);
+      window.addEventListener("pointermove", this._onMove, { passive: true });
       window.addEventListener("pointerup", this._onUp);
       window.addEventListener("pointercancel", this._onUp);
       window.addEventListener("resize", this._onResize);
@@ -270,11 +272,21 @@
     var order = target === 1 ? [0, 1, 2, 3] : [3, 2, 1, 0]; // 参考 L660
     var n = this.cards.length;
     // 大列表适配（参考只有 4 张卡）：视口外的卡片直接落到目标帧，不参与错峰与逐帧更新，
-    // 既让可见卡片立即起步（无 440ms 空等），也避免 100+ 卡片每帧全量写样式拖慢动画。
+    // 既让可见卡片立即起步（无空等），也避免 100+ 卡片每帧全量写样式拖慢动画。
     var box = this.container ? this.container.getBoundingClientRect() : null;
     var vh = window.innerHeight || 800;
     var vTop = -vh * 0.5 - (box ? box.top : 0);
     var vBot = vh * 1.5 - (box ? box.top : 0);
+    // 找到首个真正在屏幕内的卡片：按“切换前用户看到的布局”判定（滚到列表中段时屏幕内卡片也能 0 延迟起步）
+    var firstVis = -1;
+    if (box) {
+      var visTop = -box.top, visBot = vh - box.top;
+      var src = target === 1 ? "gf" : "lf"; // 当前（动画起点）布局帧
+      for (var f = 0; f < n; f++) {
+        var fr = this.cards[f][src];
+        if (fr.y + fr.h >= visTop && fr.y <= visBot) { firstVis = f; break; }
+      }
+    }
     for (var i = 0; i < n; i++) {
       var card = this.cards[i];
       var gf = card.gf, lf = card.lf;
@@ -287,7 +299,7 @@
       }
       var k;
       if (n <= 4) k = order.indexOf(i) >= 0 ? order.indexOf(i) : i; // 参考顺序 [0,1,2,3] / [3,2,1,0]
-      else k = Math.min(i, STAGGER_CAP); // 大列表顶部优先，可见卡片立即起步
+      else k = Math.min(Math.max(0, i - (firstVis < 0 ? 0 : firstVis)), STAGGER_CAP); // 大列表可见区顶部优先
       card.p.to(target, k * STAGGER, now);
     }
     this._setAbsolute(true);
@@ -319,7 +331,10 @@
     if (this.mode === 1) return;
     var el = e.target.closest && e.target.closest(this.selector);
     if (!el || e.target.closest("button,a,input")) return;
+    var touch = e.pointerType === "touch" || e.pointerType === "pen";
     this._pointer = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    // 触摸不抢按压与绝对定位：页面滚动经过卡片时不触发整表重排，避免掉帧与误切
+    if (touch) return;
     for (var i = 0; i < this.cards.length; i++) {
       if (this.cards[i].el === el) {
         this._pressCard = this.cards[i];
@@ -335,16 +350,23 @@
     }
   };
 
-  Controller.prototype._onUp = function (e) {
-    var now = performance.now();
-    if (this._pressCard) { this._pressCard.press.to(0, 0, now); this._pressCard = null; }
-    if (!this._pointer) return;
-    var pt = this._pointer; this._pointer = null;
+  Controller.prototype._onMove = function (e) {
+    var pt = this._pointer;
+    if (!pt || e.pointerId !== pt.id) return;
     var dx = e.clientX - pt.x, dy = e.clientY - pt.y;
-    if (Math.abs(dx) > 36 || Math.abs(dy) > 36) { // 参考 L716 >36px 切模式
+    // 参考 L716 的 >36px 滑动切模式：仅认明显横向滑动（|dx|>|dy|*1.5），竖向页面滚动绝不触发
+    if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      this._pointer = null;
+      if (this._pressCard) { this._pressCard.press.to(0, 0, performance.now()); this._pressCard = null; }
       this.userTouched();
       this.setMode(this.mode === 1 ? 0 : 1);
     }
+  };
+
+  Controller.prototype._onUp = function (e) {
+    var now = performance.now();
+    if (this._pressCard) { this._pressCard.press.to(0, 0, now); this._pressCard = null; }
+    if (this._pointer && (e.pointerId === undefined || e.pointerId === this._pointer.id)) this._pointer = null;
   };
 
   Controller.prototype._onResize = function () {
@@ -412,6 +434,7 @@
     if (this._raf) cancelAnimationFrame(this._raf);
     if (this.container && this._bound) {
       this.container.removeEventListener("pointerdown", this._onDown);
+      window.removeEventListener("pointermove", this._onMove);
       window.removeEventListener("pointerup", this._onUp);
       window.removeEventListener("pointercancel", this._onUp);
       window.removeEventListener("resize", this._onResize);

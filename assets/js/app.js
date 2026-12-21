@@ -1685,6 +1685,16 @@
     var h = location.hostname, proto = location.protocol;
     var ok = proto === "https:" || h === "localhost" || h === "127.0.0.1";
     if (!ok) return;
+    // 新版本 SW 接管后自动刷新一次，避免首次打开仍跑旧缓存（stale-while-revalidate）
+    var hadCtrl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!hadCtrl) { hadCtrl = true; return; }
+      var last = 0;
+      try { last = Number(sessionStorage.getItem("cc.swReload") || 0); } catch (e) {}
+      if (Date.now() - last < 5000) return;
+      try { sessionStorage.setItem("cc.swReload", String(Date.now())); } catch (e) {}
+      location.reload();
+    });
     window.addEventListener("load", function () {
       navigator.serviceWorker.register("./sw.js").catch(function (e) { console.warn("Service Worker 注册失败", e); });
     });
