@@ -11,6 +11,10 @@
  *   L655-L666 setMode：modeP 用 CONTROL，条目按 order 错峰 FLIGHT
  *   L688-L733 stageGesture：按压 PRESS、>36px 滑动切模式
  *   L562-L572 ModeSwitch：滑块 translateX(modeP*SEG_W)、图标 0.42+0.54a / 0.9+0.1a
+ *
+ * 语义对齐（关键）：弹簧 p 恒为 0=网格、1=列表（与参考一致），
+ * 几何插值恒为 sizeAt(网格帧, 列表帧, p)——两种布局的槽位是静态的，
+ * 动画只由 p 驱动，切换方向、中断都自然连续，不会出现反向飞行。
  */
 (function () {
   var CC = window.CC = window.CC || {};
@@ -26,14 +30,12 @@
   var USER_PAUSE = 4000; // 用户交互后暂停自动循环
   var SEG_W = 38;        // 模式开关滑块行程
   var DEG = Math.PI / 180;
-  var RATE = 240;        // 定步长积分（与 glassbar / walletfan 一致）
-  var MAX_DT = 0.1;
-  var STAGGER_CAP = 8;   // 仅对超过 8 条的列表限流错峰，参数本身仍是 55ms，避免 N×55ms 过长
+  var STAGGER_CAP = 8;   // 仅对超过 4 条的列表限流错峰，参数本身仍是 55ms，避免 N×55ms 过长
   var EPS = 0.0008;
 
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
-  // sizeAt(g,l,t) —— 参考 L255
+  // sizeAt(g,l,t) —— 参考 L255：g=网格帧, l=列表帧, t=飞行进度
   function sizeAt(g, l, t) {
     return {
       x: g.x + (l.x - g.x) * t,
@@ -105,6 +107,7 @@
     this._raf = 0;
     this._pressCard = null;
     this._pointer = null;
+    this._suppressClick = 0;
     this._bound = false;
     this._tick = this._tick.bind(this);
     this._onDown = this._onDown.bind(this);
@@ -122,23 +125,20 @@
     this.container = container;
     if (selector) this.selector = selector;
     var nodes = Array.prototype.slice.call(container.querySelectorAll(this.selector));
-    var old = this.cards;
     var self = this;
     this.cards = nodes.map(function (el, i) {
-      var keep = old[i] || {};
-      var p = keep.p || new Spring(FLIGHT);
-      var press = keep.press || new Spring(PRESS);
-      if (!keep.p) { p.x = p.target = self.mode; }
       return {
-        el: el, p: p, press: press,
-        from: keep.to || null, to: null, cur: keep.cur || null,
+        el: el, p: new Spring(FLIGHT), press: new Spring(PRESS),
+        gf: null, lf: null, cur: null,
         name: el.querySelector(".acct-name"),
         meta: el.querySelector(".acct-meta"),
-        ico: el.querySelector(".site-ico"),
         dir: i % 2 === 0 ? 1 : -1
       };
     });
-    this._measure(true);
+    this.cards.forEach(function (card) {
+      card.p.x = card.p.target = self.mode;
+    });
+    this._measure();
     this._applyStatic();
     if (!this._bound) {
       container.addEventListener("pointerdown", this._onDown);
@@ -165,55 +165,57 @@
     if (!this.switchEl || this.switchEl._lmBound) return;
     this.switchEl._lmBound = true;
     this.switchEl.addEventListener("click", function (e) {
+      // pan 已触发过切换时抑制紧随的 click（同一手势只切一次）
+      if (Date.now() < self._suppressClick) return;
       var b = e.target.closest("[data-mode]");
       if (!b) return;
       self.userTouched();
       self.setMode(b.getAttribute("data-mode") === "list" ? 1 : 0);
     });
     // 参考 L574-588：pan 超过 8px 时按方向切换
-    var sx = 0, moved = false;
-    this.switchEl.addEventListener("pointerdown", function (e) { sx = e.clientX; moved = false; });
-    this.switchEl.addEventListener("pointermove", function (e) {
-      if (Math.abs(e.clientX - sx) > 8) moved = true;
-    });
+    var sx = 0;
+    this.switchEl.addEventListener("pointerdown", function (e) { sx = e.clientX; });
     this.switchEl.addEventListener("pointerup", function (e) {
       var dx = e.clientX - sx;
       if (Math.abs(dx) <= 8) return;
+      self._suppressClick = Date.now() + 400;
       self.userTouched();
       self.setMode(dx > 0 ? 1 : 0);
       e.preventDefault();
     });
   };
 
-  // 测量两种布局的槽位（对应参考 buildGeo，但基于真实 DOM，兼容任意条目数）
-  Controller.prototype._measure = function (reset) {
+  // 一次测出两种布局的槽位（对应参考 buildGeo，但基于真实 DOM，兼容任意条目数）
+  Controller.prototype._measure = function () {
     var c = this.container;
     if (!c) return;
     var box = c.getBoundingClientRect();
-    var wasGrid = c.classList.contains("is-grid");
-    // 先确保按目标模式布局测量，避免动画中途读到绝对定位坐标
     var cards = this.cards;
-    var saved = cards.map(function (card) { return card.el.style.cssText; });
     for (var i = 0; i < cards.length; i++) cards[i].el.style.cssText = "";
-    c.classList.toggle("is-grid", this.mode === 0);
+    c.style.height = "";
+    // 列表帧
+    c.classList.remove("is-grid");
     void c.offsetHeight;
-    var to = cards.map(function (card) {
+    var lf = cards.map(function (card) {
       var r = card.el.getBoundingClientRect();
       return { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height };
     });
-    // 恢复目标布局（测量后本来就该保持目标模式）
+    // 网格帧
+    c.classList.add("is-grid");
     void c.offsetHeight;
-    var from = cards.map(function (card, i) {
-      if (reset || !card.cur) return to[i];
-      return card.cur;
+    var gf = cards.map(function (card) {
+      var r = card.el.getBoundingClientRect();
+      return { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height };
     });
+    // 保持当前模式
+    c.classList.toggle("is-grid", this.mode === 0);
+    var maxB = 0;
     cards.forEach(function (card, i) {
-      card.to = to[i];
-      if (reset || !card.from) card.from = from[i];
-      card.cur = to[i];
+      card.lf = lf[i]; card.gf = gf[i];
+      card.cur = sizeAt(card.gf, card.lf, card.p.x);
+      maxB = Math.max(maxB, lf[i].y + lf[i].h, gf[i].y + gf[i].h);
     });
-    void wasGrid;
-    void saved;
+    this._stageH = Math.ceil(maxB + 8);
   };
 
   Controller.prototype._applyStatic = function () {
@@ -236,17 +238,14 @@
     if (!c) return;
     if (on) {
       c.style.position = "relative";
-      var maxB = 0;
+      c.style.height = (this._stageH || "") + "px";
       this.cards.forEach(function (card) {
-        var f = card.cur || card.to;
-        if (f) maxB = Math.max(maxB, f.y + f.h);
         var s = card.el.style;
         s.position = "absolute";
         s.left = "0px"; s.top = "0px"; s.margin = "0";
         s.transformOrigin = "50% 50%";
         s.willChange = "transform, width, height";
       });
-      c.style.height = Math.ceil(maxB + 8) + "px";
     } else {
       this.cards.forEach(function (card) {
         var s = card.el.style;
@@ -265,10 +264,6 @@
     target = target === 1 || target === "list" ? 1 : 0;
     if (target === this.mode) return;
     var now = performance.now();
-    // 中断保护：把当前可见帧作为新起点（参考 setMode 的错峰方向）
-    if (this.animating) {
-      this.cards.forEach(function (card) { card.from = card.cur || card.to; });
-    }
     this.mode = target;
     this.modeSpring.to(target, 0, now);
     var order = target === 1 ? [0, 1, 2, 3] : [3, 2, 1, 0]; // 参考 L660
@@ -278,8 +273,9 @@
       if (target === 0 && n > 4) k = Math.min(n - 1 - i, STAGGER_CAP);
       this.cards[i].p.to(target, k * STAGGER, now);
     }
-    this._measure(false);
     this._setAbsolute(true);
+    // 流式布局类随模式切换（动画中卡片已绝对定位，不受影响；settle 回流即为目标布局）
+    if (this.container) this.container.classList.toggle("is-grid", target === 0);
     this._draw();
     this.animating = true;
     if (this.onMode) this.onMode(target === 1 ? "list" : "grid");
@@ -336,14 +332,12 @@
 
   Controller.prototype._onResize = function () {
     if (this.animating || !this.container) return;
-    this._measure(true);
+    this._measure();
     this._draw();
   };
 
   Controller.prototype._tick = function (now) {
     this._raf = 0;
-    var dt = Math.min(MAX_DT, (now - this._last) / 1000);
-    void dt; void RATE;
     // 解析解弹簧按当前时刻直接求值（等价于 240Hz 定步长积分），无逐帧漂移
     var settled = this.modeSpring.step(now);
     this._applyStatic();
@@ -357,17 +351,15 @@
     else {
       this.animating = false;
       this._setAbsolute(false);
-      this._measure(true);
     }
   };
 
   Controller.prototype._draw = function () {
-    var modeT = clamp01(this.modeSpring.x);
     for (var i = 0; i < this.cards.length; i++) {
       var card = this.cards[i];
       var t = clamp01(card.p.x);
       var s = Math.sin(Math.PI * t);                 // sin(πt) 飞行弧线（参考 L296 / L438）
-      var f = sizeAt(card.from || card.to, card.to, t);
+      var f = sizeAt(card.gf, card.lf, t);
       var k = card.press.x;
       var tx = card.dir * 15 * s;
       var ty = -7 * s;
@@ -392,7 +384,6 @@
         card.meta.style.textShadow = inSettle ? "" : "0 0 " + shadow + " rgba(255,255,255,.4)";
       }
     }
-    void modeT;
   };
 
   Controller.prototype.detach = function () {
