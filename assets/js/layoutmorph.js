@@ -30,7 +30,7 @@
   var USER_PAUSE = 4000; // 用户交互后暂停自动循环
   var SEG_W = 38;        // 模式开关滑块行程
   var DEG = Math.PI / 180;
-  var STAGGER_CAP = 8;   // 仅对超过 4 条的列表限流错峰，参数本身仍是 55ms，避免 N×55ms 过长
+  var STAGGER_CAP = 5;   // 仅对超过 4 条的列表限流错峰（参数本身仍是 55ms，避免 N×55ms 过长）
   var EPS = 0.0008;
 
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
@@ -252,6 +252,7 @@
         s.position = ""; s.left = ""; s.top = ""; s.margin = "";
         s.width = ""; s.height = ""; s.borderRadius = "";
         s.transform = ""; s.transformOrigin = ""; s.willChange = "";
+        card._sig = null;
         if (card.name) { card.name.style.opacity = ""; card.name.style.textShadow = ""; }
         if (card.meta) { card.meta.style.opacity = ""; card.meta.style.textShadow = ""; }
       });
@@ -268,15 +269,31 @@
     this.modeSpring.to(target, 0, now);
     var order = target === 1 ? [0, 1, 2, 3] : [3, 2, 1, 0]; // 参考 L660
     var n = this.cards.length;
+    // 大列表适配（参考只有 4 张卡）：视口外的卡片直接落到目标帧，不参与错峰与逐帧更新，
+    // 既让可见卡片立即起步（无 440ms 空等），也避免 100+ 卡片每帧全量写样式拖慢动画。
+    var box = this.container ? this.container.getBoundingClientRect() : null;
+    var vh = window.innerHeight || 800;
+    var vTop = -vh * 0.5 - (box ? box.top : 0);
+    var vBot = vh * 1.5 - (box ? box.top : 0);
     for (var i = 0; i < n; i++) {
-      var k = n <= 4 ? (order.indexOf(i) >= 0 ? order.indexOf(i) : i) : Math.min(i, STAGGER_CAP);
-      if (target === 0 && n > 4) k = Math.min(n - 1 - i, STAGGER_CAP);
-      this.cards[i].p.to(target, k * STAGGER, now);
+      var card = this.cards[i];
+      var gf = card.gf, lf = card.lf;
+      var farTop = Math.max(gf.y + gf.h, lf.y + lf.h) < vTop;
+      var farBot = Math.min(gf.y, lf.y) > vBot;
+      if (!box || farTop || farBot) {
+        card.p.to(target, 0, now);
+        card.p.x = target; card.p.v = 0; card.p.x0 = target; card.p.v0 = 0;
+        continue;
+      }
+      var k;
+      if (n <= 4) k = order.indexOf(i) >= 0 ? order.indexOf(i) : i; // 参考顺序 [0,1,2,3] / [3,2,1,0]
+      else k = Math.min(i, STAGGER_CAP); // 大列表顶部优先，可见卡片立即起步
+      card.p.to(target, k * STAGGER, now);
     }
     this._setAbsolute(true);
     // 流式布局类随模式切换（动画中卡片已绝对定位，不受影响；settle 回流即为目标布局）
     if (this.container) this.container.classList.toggle("is-grid", target === 0);
-    this._draw();
+    this._draw(true);
     this.animating = true;
     if (this.onMode) this.onMode(target === 1 ? "list" : "grid");
     if (!this._raf) { this._last = now; this._raf = requestAnimationFrame(this._tick); }
@@ -354,13 +371,17 @@
     }
   };
 
-  Controller.prototype._draw = function () {
+  Controller.prototype._draw = function (force) {
     for (var i = 0; i < this.cards.length; i++) {
       var card = this.cards[i];
       var t = clamp01(card.p.x);
+      var k = card.press.x;
+      // 状态未变的卡片跳过样式写入（大列表下显著减少每帧 DOM 写）
+      var sig = t.toFixed(5) + "|" + k.toFixed(5);
+      if (!force && card._sig === sig) continue;
+      card._sig = sig;
       var s = Math.sin(Math.PI * t);                 // sin(πt) 飞行弧线（参考 L296 / L438）
       var f = sizeAt(card.gf, card.lf, t);
-      var k = card.press.x;
       var tx = card.dir * 15 * s;
       var ty = -7 * s;
       var rot = card.dir * 3.2 * s * DEG;
