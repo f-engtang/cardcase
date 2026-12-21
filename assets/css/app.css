@@ -228,6 +228,20 @@ a { color: var(--accent); }
   border: 1px solid rgba(255, 255, 255, .16);
 }
 .idcard-label { font-size: 12.5px; font-weight: 650; opacity: .92; max-width: 58%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 账号数常驻：折叠卡只露顶部也能看到账号数量。绝对定位便于 walletfan 按露出区动态调整 top */
+.idcard-count {
+  position: absolute; left: 22px; top: 56px; z-index: 3;
+  font-size: 11px; font-weight: 650; letter-spacing: .01em;
+  padding: 4px 9px; border-radius: 9px;
+  background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .16);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70%;
+  opacity: .95; transition: opacity .3s ease, top .18s ease;
+}
+/* is-peek：紧跟焦点卡、顶部被其不透明卡面盖住的卡，徽章下移到真正露出的区间。
+   top 由 walletfan 按卡高动态写入；移到左侧避开右上角 SIM 芯片 / @ 水印 */
+.idcard-count.is-peek { top: 128px; }
+/* 焦点卡底部已有完整账号数，隐藏常驻徽章避免重复 */
+.idcard.is-current .idcard-count { opacity: 0; }
 .idcard-value {
   position: absolute; left: 22px; right: 22px; bottom: 62px; z-index: 2;
   font-size: clamp(17px, 4.6vw, 21px); font-weight: 750; letter-spacing: -.01em;

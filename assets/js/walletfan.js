@@ -358,6 +358,16 @@ window.CC = window.CC || {};
       var boundH = phase === 2 ? m.H : targetH;
       card.style.opacity = (ty > boundH + 24 || ty + m.cardH < -40) ? '0' : '1';
       card.classList.toggle('is-current', phase === 2 ? i === d.selected : i === d.focus);
+      // 紧贴焦点卡下方的那张卡，其顶部被焦点卡不透明卡面盖住，账号数徽章需下移到真正露出的区间
+      var cnt = card.querySelector('.idcard-count');
+      if (cnt) {
+        var peek = phase !== 2 && i === d.focus + 1;
+        cnt.classList.toggle('is-peek', peek);
+        // 焦点卡（置顶且不透明）盖住本卡顶部约 (cardH - fanGap)；可见带从那里往下，
+        // 且焦点居中时本卡更靠近屏幕底栏，故取可见带上沿+余量，避免被底栏或下一张卡遮挡。
+        if (peek) cnt.style.top = Math.round((m.cardH - m.fanGap) + 2) + 'px';
+        else cnt.style.top = '';
+      }
       var sh = els.sheens[i];
       if (sh) {
         sh.style.opacity = (Math.abs(tilt) / 16) * 0.9 + 0.08;

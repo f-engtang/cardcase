@@ -230,6 +230,7 @@
       '<span class="idcard-kind">' + (isPhone ? "SIM" : "EMAIL") + "</span>" +
       '<span class="idcard-label">' + esc(it.label || (isPhone ? "手机号" : "邮箱")) + "</span>" +
       "</div>" +
+      '<span class="idcard-count">' + n + " 个账号</span>" +
       (isPhone
         ? '<svg class="sim-chip" viewBox="0 0 48 62" aria-hidden="true"><path d="M10 2h20l14 14v42a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z" fill="rgba(255,255,255,.14)" stroke="rgba(255,255,255,.55)" stroke-width="2"/><rect x="14" y="24" width="26" height="24" rx="4" fill="rgba(255,255,255,.82)"/><path d="M14 32h26M14 40h26M22 24v24M32 24v24" stroke="rgba(0,0,0,.35)" stroke-width="1.6"/></svg>'
         : '<div class="idcard-wm" aria-hidden="true">@</div>') +
