@@ -825,10 +825,12 @@
     return '<div class="sheet-head"><div><h3>' + esc(title) + "</h3>" + (sub ? '<p class="muted small">' + esc(sub) + "</p>" : "") + "</div>" +
       '<button class="icon-btn sm" data-sheet-close type="button" aria-label="关闭">' + icon("x", 18) + "</button></div>";
   }
-  function stepsHTML(n) {
-    var labels = ["选站点", "选身份", "填账号"];
+  function stepsHTML(n, short) {
+    var labels = short ? ["选站点", "填账号"] : ["选站点", "选身份", "填账号"];
+    // short 模式下当前步序号映射：原 step1→1，原 step3→2
+    var cur = short ? (n === 3 ? 2 : n) : n;
     return '<div class="steps">' + labels.map(function (l, i) {
-      return '<span class="step' + (i + 1 === n ? " on" : "") + (i + 1 < n ? " done" : "") + '"><i>' + (i + 1 < n ? "✓" : i + 1) + "</i>" + l + "</span>";
+      return '<span class="step' + (i + 1 === cur ? " on" : "") + (i + 1 < cur ? " done" : "") + '"><i>' + (i + 1 < cur ? "✓" : i + 1) + "</i>" + l + "</span>";
     }).join('<span class="step-line"></span>') + "</div>";
   }
 
@@ -1001,7 +1003,9 @@
       q: "",
       selected: new Map(),
       identityId: opts.identityId || null,
-      rows: []
+      rows: [],
+      // 进入时即锁定身份：跳过选身份步骤，步骤指示器也相应简化
+      skipIdentity: !!(opts.identityId && S.identityById(opts.identityId))
     };
     if (opts.siteId) {
       var pre = CC.SITE_MAP.get(opts.siteId);
@@ -1035,8 +1039,8 @@
 
     function paintStep1() {
       var panel = openSheet(
-        sheetHead("添加账号", "选网站 → 选身份 → 填账号名") +
-        stepsHTML(1) +
+        sheetHead("添加账号", st.skipIdentity ? "选网站 → 填账号名" : "选网站 → 选身份 → 填账号名") +
+        stepsHTML(1, st.skipIdentity) +
         '<div class="sheet-body">' +
         '<div class="search-box">' + icon("search", 16) + '<input id="siteSearch" type="search" placeholder="搜索站点，如 GitHub、淘宝、微信" value="' + esc(st.q) + '" autocomplete="off" spellcheck="false"></div>' +
         '<div class="cat-chips" id="catChips"></div>' +
@@ -1068,9 +1072,14 @@
 
       function paintGrid() {
         var q = st.q.trim().toLowerCase();
-        // 已被任意身份添加过的站点：置灰提示，避免重复添加
+        // 已添加站点置灰范围：进入时已锁定身份则只算该身份的；未锁定（走选身份步骤）则算所有身份的
         var used = Object.create(null);
-        state.accounts.forEach(function (a) { if (a.siteId) used[a.siteId] = true; });
+        var scopeId = st.identityId || null;
+        state.accounts.forEach(function (a) {
+          if (!a.siteId) return;
+          if (scopeId && a.identityId !== scopeId) return;
+          used[a.siteId] = true;
+        });
         var list = CC.SITES.filter(function (s) {
           if (st.cat !== "全部" && s.cat !== st.cat) return false;
           if (!q) return true;
@@ -1114,7 +1123,16 @@
       });
       nextBtn.addEventListener("click", function () {
         if (!st.selected.size) return;
-        st.step = 2;
+        // 进入时已锁定身份（卡包详情+账号 / 账号页选中筛选后添加）：跳过选身份，直接到填账号
+        if (st.skipIdentity) {
+          var it = S.identityById(st.identityId);
+          st.rows = Array.from(st.selected.values()).map(function (site) {
+            return { site: site, name: defaultName(it, site) };
+          });
+          st.step = 3;
+        } else {
+          st.step = 2;
+        }
         paint();
       });
       paintChips();
@@ -1176,7 +1194,7 @@
       var p = state.settings.privacy;
       var panel = openSheet(
         sheetHead("确认账号", "同一个站点可以添加多条账号记录") +
-        stepsHTML(3) +
+        stepsHTML(3, st.skipIdentity) +
         '<div class="sheet-body">' +
         '<div class="pick-summary"><span class="id-dot" style="background:' + esc(it ? it.color : "#888") + '"></span>' +
         "<span>" + esc(it ? (it.label || (it.type === "phone" ? "手机号" : "邮箱")) : "") + " · " + esc(it ? S.displayIdentity(it, p) : "") + "</span></div>" +
@@ -1220,7 +1238,7 @@
         }
       });
       panel.querySelector("#back3").addEventListener("click", function () {
-        st.step = 2;
+        st.step = st.skipIdentity ? 1 : 2;
         paint();
       });
       panel.querySelector("#doAdd").addEventListener("click", function () {
@@ -1552,7 +1570,8 @@
     switch (act) {
       case "add-identity": openIdentitySheet(null); break;
       case "edit-identity": openIdentitySheet(id); break;
-      case "add-account": openAddSheet(); break;
+      // 账号页选中了身份筛选：新增账号挂到该身份，进入时即锁定（跳过选身份步骤）
+      case "add-account": openAddSheet(App.acctFilter && App.acctFilter !== "all" ? { identityId: App.acctFilter } : {}); break;
       case "add-account-for": openAddSheet({ identityId: id }); break;
       case "open-account": openAccountSheet(id); break;
       case "goto": goCard(Number(t.dataset.i)); break;
