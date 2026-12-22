@@ -1,5 +1,7 @@
 /* 卡匣 · Service Worker：静态资源离线缓存（stale-while-revalidate） */
-var VERSION = "cardcase-v1.3.6";
+var VERSION = "cardcase-v1.3.7";
+var FAV_CACHE = "cardcase-favicons-v1"; // 站点图标长期缓存：独立于版本，升级不清除
+var FAV_HOST = "icons.duckduckgo.com";
 var ASSETS = [
   "./",
   "./index.html",
@@ -29,7 +31,7 @@ self.addEventListener("install", function (e) {
 self.addEventListener("activate", function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== VERSION; }).map(function (k) { return caches.delete(k); }));
+      return Promise.all(keys.filter(function (k) { return k !== VERSION && k !== FAV_CACHE; }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });
@@ -38,7 +40,25 @@ self.addEventListener("fetch", function (e) {
   var req = e.request;
   if (req.method !== "GET") return;
   var url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // 跨域请求（图标、同步 API）直接放行
+  if (url.origin !== self.location.origin) {
+    // 站点图标：缓存优先，首次拉取后长期保存，后续直接命中缓存（离线也可用）
+    if (url.hostname === FAV_HOST) {
+      e.respondWith(
+        caches.open(FAV_CACHE).then(function (cache) {
+          return cache.match(req).then(function (hit) {
+            if (hit) return hit;
+            return fetch(req).then(function (res) {
+              if (res && (res.ok || res.type === "opaque")) cache.put(req, res.clone());
+              return res;
+            }).catch(function () {
+              return hit || Response.error();
+            });
+          });
+        })
+      );
+    }
+    return; // 其它跨域请求（同步 API 等）直接放行
+  }
 
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then(function (hit) {

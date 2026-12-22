@@ -1684,6 +1684,7 @@
       case "toggle-privacy": togglePrivacy(); break;
       case "toggle-favicon":
         S.update(function (s) { s.settings.useFavicon = !s.settings.useFavicon; }, { undo: false });
+        if (state.settings.useFavicon) setTimeout(primeFavicons, 60);
         break;
       case "open-sync": openSyncSheet(); break;
       case "export-json": exportJSON(); break;
@@ -1760,6 +1761,21 @@
     }, 120));
   }
 
+  // 站点图标预取：SW 接管后把当前账号涉及的所有站点图标各拉取一次，
+  // 由 SW 写入长期缓存（cardcase-favicons-v1），之后渲染只读缓存、不再重复联网。
+  var favPrimed = null;
+  function primeFavicons() {
+    if (!state || !state.settings || !state.settings.useFavicon) return;
+    if (!("serviceWorker" in navigator) || !navigator.serviceWorker.controller) return;
+    var seen = favPrimed || (favPrimed = Object.create(null));
+    state.accounts.forEach(function (a) {
+      var dom = a && a.siteDomain;
+      if (!dom || seen[dom]) return;
+      seen[dom] = true;
+      fetch("https://icons.duckduckgo.com/ip3/" + encodeURIComponent(dom) + ".ico", { mode: "no-cors" }).catch(function () {});
+    });
+  }
+
   function registerSW() {
     if (!("serviceWorker" in navigator)) return;
     var h = location.hostname, proto = location.protocol;
@@ -1776,7 +1792,9 @@
       location.reload();
     });
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js").catch(function (e) { console.warn("Service Worker 注册失败", e); });
+      navigator.serviceWorker.register("./sw.js").then(function () {
+        return navigator.serviceWorker.ready;
+      }).then(function () { primeFavicons(); }).catch(function (e) { console.warn("Service Worker 注册失败", e); });
     });
   }
 
