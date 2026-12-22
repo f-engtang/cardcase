@@ -904,13 +904,13 @@
       '<div class="swatches" id="idColors">' + colors.map(function (c) {
         return '<button class="swatch' + (c === cur.color ? " on" : "") + '" type="button" data-color="' + c + '" style="--c:' + c + '" aria-label="' + c + '"></button>';
       }).join("") +
-      '<button class="swatch custom" type="button" id="idCustomSwatch" aria-label="自定义颜色" title="自定义颜色"><span>+</span></button>' +
+      '<label class="swatch custom" id="idCustomSwatch" title="自定义颜色" aria-label="自定义颜色"><span>+</span>' +
+      '<input type="color" id="idColorNative" aria-label="打开调色盘"></label>' +
       "</div>" +
       '<div class="color-row">' +
       '<span class="color-prev" id="idColorPrev" aria-hidden="true"></span>' +
       '<input class="input color-hex" id="idColorHex" type="text" maxlength="7" placeholder="#RRGGBB" autocomplete="off" spellcheck="false" aria-label="颜色十六进制值">' +
-      '<label class="color-pick">' + icon("palette", 15) + "<span>调色盘</span>" +
-      '<input type="color" id="idColorNative" aria-label="打开调色盘"></label>' +
+      '<label class="color-pick" for="idColorNative" id="idPickLabel">' + icon("palette", 15) + "<span>调色盘</span></label>" +
       "</div>" +
       '<p class="color-hint" id="idColorHint" hidden>已有其他身份用了这个颜色</p>' +
       "</div>" +
@@ -973,13 +973,14 @@
     panel.querySelectorAll("#idColors .swatch[data-color]").forEach(function (b) {
       b.addEventListener("click", function () { setColor(b.dataset.color); });
     });
-    customSw.addEventListener("click", function () {
-      try { nativeEl.click(); } catch (e) {}
-    });
     nativeEl.addEventListener("input", function () { setColor(nativeEl.value); });
     nativeEl.addEventListener("change", function () { setColor(nativeEl.value); });
     hexEl.addEventListener("input", function () {
       if (/^#?[0-9a-fA-F]{6}$/.test(hexEl.value.trim())) setColor(hexEl.value);
+    });
+    hexEl.addEventListener("change", function () {
+      var hex = normHex(hexEl.value);
+      if (hex) setColor(hex);
     });
     hexEl.addEventListener("blur", function () {
       var hex = normHex(hexEl.value);
@@ -989,6 +990,9 @@
     paintColor(cur.color);
 
     panel.querySelector("#idSave").addEventListener("click", function () {
+      // 兜底：某些输入法/浏览器下输入框可能没触发 input/blur，保存前再读一次
+      var typed = normHex(hexEl.value);
+      if (typed && typed !== cur.color) setColor(typed);
       var v = panel.querySelector("#idValue").value.trim();
       if (cur.type === "email" && !S.isEmail(v)) return showErr("邮箱格式好像不太对，检查一下 @ 和域名");
       if (cur.type === "phone" && !S.isPhone(v)) return showErr("手机号格式好像不太对（7-15 位数字，可带 +）");

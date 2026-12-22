@@ -839,12 +839,17 @@ html[data-theme="dark"] .lg-act.pressed .lg-act-ico { background: rgba(255, 255,
 }
 .swatch.on { border-color: var(--text); transform: scale(1.08); }
 .swatch.custom {
+  position: relative; overflow: hidden;
   display: inline-grid; place-items: center;
   background: conic-gradient(from 210deg, #ff5f6d, #ffc371, #a8e063, #38d9a9, #4dabf7, #9775fa, #f06595, #ff5f6d);
-  color: #fff;
+  color: #fff; cursor: pointer;
 }
-.swatch.custom span { font-size: 17px; font-weight: 700; line-height: 1; text-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+.swatch.custom span { font-size: 17px; font-weight: 700; line-height: 1; text-shadow: 0 1px 4px rgba(0, 0, 0, .5); pointer-events: none; }
 .swatch.custom.on { background: var(--c); }
+.swatch.custom input[type="color"] {
+  position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px);
+  opacity: 0; cursor: pointer; border: 0; padding: 0; margin: 0;
+}
 .color-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .color-prev {
   width: 30px; height: 30px; border-radius: 10px; flex: none;
@@ -865,11 +870,7 @@ html[data-theme="dark"] .lg-act.pressed .lg-act-ico { background: rgba(255, 255,
   font-size: 12.5px; font-weight: 650; color: var(--text);
   cursor: pointer; overflow: hidden; user-select: none; -webkit-user-select: none;
 }
-.color-pick input {
-  position: absolute; inset: 0; width: 100%; height: 100%;
-  opacity: 0; cursor: pointer; border: 0; padding: 0;
-}
-.color-pick:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.color-pick:active { transform: scale(.97); }
 .color-hint { margin: 2px 0 0; font-size: 12px; color: var(--dim); }
 
 .cat-chips { display: flex; gap: 7px; overflow-x: auto; padding: 10px 0 12px; scrollbar-width: none; }
