@@ -360,6 +360,27 @@ a { color: var(--accent); }
 .deck-tip { text-align: center; font-size: 12px; color: var(--dim-2); margin: 14px 0 0; }
 
 /* ── 宽屏三栏仪表盘：左侧身份列表（窄屏隐藏，仅 ≥960px 显示）────────── */
+/* ── 账号页左侧身份筛选栏（窄屏隐藏，仅 ≥960px 显示）────────── */
+.acct-rail { display: none; }
+.arail-item {
+  display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
+  padding: 9px 10px; border-radius: 13px;
+  border: 1px solid transparent; background: transparent;
+  color: var(--text); cursor: pointer; transition: background .18s, border-color .18s, transform .12s;
+}
+.arail-item:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.arail-item:active { transform: scale(.98); }
+.arail-item.on {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+}
+.arail-item.on .arail-label { color: var(--accent); }
+.arail-all-ico {
+  width: 11px; height: 11px; flex: none; display: grid; place-items: center;
+  color: var(--dim); transform: scale(1.35);
+}
+.arail-label { font-size: 13px; font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 .identity-rail { display: none; }
 .rail-title {
   display: flex; align-items: center; justify-content: space-between;
@@ -445,8 +466,27 @@ a { color: var(--accent); }
     opacity: 1 !important; transform: none !important; pointer-events: auto !important;
   }
   #view-wallet.active .detail-card .acct-chip { opacity: 1 !important; transform: none !important; }
-  /* 账号页/设置页保持紧凑宽度，避免单列内容在大屏上过度拉伸（图谱页保留全宽） */
-  #view-accounts.active, #view-settings.active { max-width: 880px; margin-left: auto; margin-right: auto; }
+  /* 账号页：左侧身份筛选栏 + 右侧账号主区，横向铺满 */
+  #view-accounts.active {
+    display: grid;
+    grid-template-columns: 226px minmax(0, 1fr);
+    grid-template-areas: "head head" "rail main";
+    column-gap: 20px; align-items: start;
+  }
+  #view-accounts.active .view-head { grid-area: head; }
+  #view-accounts.active .acct-rail {
+    grid-area: rail; display: flex; flex-direction: column;
+    position: sticky; top: 82px; align-self: start;
+    max-height: calc(100vh - 100px);
+    padding: 14px 10px 12px; border-radius: 20px;
+    background: color-mix(in srgb, var(--panel) 72%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(12px);
+  }
+  #view-accounts.active .acct-main { grid-area: main; min-width: 0; }
+  #view-accounts.active .filter-chips { display: none; }
+  /* 设置页保持紧凑居中，避免表单在宽屏过度拉伸 */
+  #view-settings.active { max-width: 880px; margin-left: auto; margin-right: auto; }
 }
 
 /* ── 站点图标 ─────────────────────────────────────────── */

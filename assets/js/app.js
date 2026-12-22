@@ -42,7 +42,7 @@
   }
 
   // ── 应用状态 ────────────────────────────────────────────
-  var APP_VERSION = "1.3.15"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
+  var APP_VERSION = "1.3.16"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
   var App = {
     view: "wallet",
     walletIndex: 0,
@@ -367,8 +367,13 @@
       "</div>" +
       '<div class="detail-card" id="deckDetail">' + detailHTML(ids[App.walletIndex]) + "</div>" +
       '<p class="deck-tip">点卡片展开全部 · 上下滑动切换 · 展开后再点卡片看账号</p>';
-    if (CC.walletfan) CC.walletfan.attach();
-    else { layoutDeck(); bindDeck(); }
+    if (CC.walletfan) {
+      CC.walletfan.attach();
+      // PC 宽屏三栏：卡片保持展开（默认展开态）+ 滚轮/点击切卡；窄屏保持原三段式
+      var wide = window.innerWidth >= 960;
+      CC.walletfan.setDesktop(wide);
+      if (wide && CC.walletfan.phase === 0) CC.walletfan.select(App.walletIndex);
+    } else { layoutDeck(); bindDeck(); }
   }
 
   function layoutDeck() {
@@ -507,11 +512,31 @@
     var el = document.getElementById("view-accounts");
     var ids = S.sortedIdentities();
     var p = state.settings.privacy;
+    // 左侧身份筛选栏（宽屏显示，窄屏由下方 chips 代替）；账号数按身份统计
+    var countOf = {};
+    state.accounts.forEach(function (a) { countOf[a.identityId] = (countOf[a.identityId] || 0) + 1; });
+    var railFilter = function (id, on, dot, label, count) {
+      return '<button class="arail-item' + (on ? " on" : "") + '" data-act="filter" data-id="' + esc(id) + '" type="button"' + (dot ? ' style="--c:' + esc(dot) + '"' : "") + ">" +
+        (dot ? '<span class="rail-dot"></span>' : '<span class="arail-all-ico">' + icon("layers", 15) + "</span>") +
+        '<span class="arail-label">' + esc(label) + "</span>" +
+        '<span class="rail-num">' + count + "</span></button>";
+    };
+    var acctRail = '<aside class="acct-rail" id="acctRail">' +
+      '<div class="rail-title"><span>筛选身份</span><span class="rail-count">' + ids.length + "</span></div>" +
+      '<div class="rail-list">' +
+      railFilter("all", App.acctFilter === "all", "", "全部账号", state.accounts.length) +
+      ids.map(function (it) {
+        return railFilter(it.id, App.acctFilter === it.id, it.color,
+          it.label || S.displayIdentity(it, p), countOf[it.id] || 0);
+      }).join("") +
+      "</div></aside>";
     el.innerHTML = '<div class="view-head">' +
       '<div><h2 class="h2">账号</h2><p class="sub">共 ' + state.accounts.length + " 条 · 拖动左侧手柄可排序</p></div>" +
       '<div class="head-actions">' + layoutSwitchHTML() +
       '<button class="btn primary sm" data-act="add-account" type="button">' + icon("plus", 15) + " 添加</button></div>" +
       "</div>" +
+      acctRail +
+      '<div class="acct-main">' +
       '<div class="search-box">' + icon("search", 16) +
       '<input id="acctSearch" type="search" placeholder="搜索站点 / 账号名 / 邮箱" value="' + esc(App.acctQuery) + '" autocomplete="off" spellcheck="false"></div>' +
       '<div class="filter-chips" id="acctFilters">' +
@@ -523,7 +548,8 @@
       }).join("") +
       "</div>" +
       '<ul class="acct-list" id="acctList"></ul>' +
-      '<div class="empty" id="acctEmpty" hidden></div>';
+      '<div class="empty" id="acctEmpty" hidden></div>' +
+      "</div>";
     if (morph) morph.setSwitch(document.getElementById("acctModeSwitch"));
     renderAcctList();
     var ul = document.getElementById("acctList");
@@ -735,19 +761,51 @@
     graph.style.height = H + "px";
 
     var pos = {};
-    var ly = (H - leftH) / 2;
-    leftNodes.forEach(function (n, i) {
-      var y = ly + i * (lh + lg);
-      n.style.left = padX + "px"; n.style.top = y + "px";
-      n.style.width = leftW + "px"; n.style.height = lh + "px";
-      pos["L:" + n.dataset.id] = y + lh / 2;
-    });
+    // 右列自上而下均匀铺开
     var ry = (H - rightH) / 2;
     rightNodes.forEach(function (n, i) {
       var y = ry + i * (rh + rg);
       n.style.left = (W - padX - rightW) + "px"; n.style.top = y + "px";
       n.style.width = rightW + "px"; n.style.height = rh + "px";
       pos["R:" + n.dataset.id] = y + rh / 2;
+    });
+    // 左列（身份）：按它连线的站点在右列的中位位置排布，让连线更水平、交叉更少；
+    // 再按得到的顺序压缩到画布高度内，避免身份少时挤在中段留下大片空白。
+    var pairCount = {};
+    state.accounts.forEach(function (a) {
+      var k = a.identityId + "|" + a.siteId;
+      pairCount[k] = (pairCount[k] || 0) + 1;
+    });
+    var anchors = {};
+    leftNodes.forEach(function (n) {
+      var id = n.dataset.id, ys = [];
+      Object.keys(pairCount).forEach(function (k) {
+        var cut = k.lastIndexOf("|");
+        if (k.slice(0, cut) !== id) return;
+        var y = pos["R:" + k.slice(cut + 1)];
+        if (y != null) ys.push(y);
+      });
+      ys.sort(function (a, b) { return a - b; });
+      anchors[id] = ys.length ? ys[Math.floor((ys.length - 1) / 2)] : H / 2;
+    });
+    var ordered = leftNodes.slice().sort(function (a, b) { return anchors[a.dataset.id] - anchors[b.dataset.id]; });
+    // 以锚点为中心，按节点高+t间距做防重叠，并夹在画布内
+    var placed = [];
+    ordered.forEach(function (n) {
+      var cy = U.clamp(anchors[n.dataset.id], lh / 2 + 8, H - lh / 2 - 8);
+      if (placed.length && cy - placed[placed.length - 1] < lh + lg) cy = placed[placed.length - 1] + lh + lg;
+      cy = Math.min(cy, H - lh / 2 - 8);
+      placed.push(cy);
+      pos["L:" + n.dataset.id] = cy;
+    });
+    // 整体若超出底部，上移平移量
+    var overflow = placed.length ? (placed[placed.length - 1] + lh / 2 + 8) - H : 0;
+    if (overflow > 0) placed = placed.map(function (c) { return c - overflow; });
+    ordered.forEach(function (n, i) {
+      var cy = placed[i];
+      n.style.left = padX + "px"; n.style.top = (cy - lh / 2) + "px";
+      n.style.width = leftW + "px"; n.style.height = lh + "px";
+      pos["L:" + n.dataset.id] = cy;
     });
 
     svg.setAttribute("width", W);
@@ -1825,6 +1883,7 @@
 
     window.addEventListener("resize", U.debounce(function () {
       if (App.view === "wallet") {
+        applyDesktopMode();
         if (CC.walletfan) CC.walletfan.refresh(); else layoutDeck();
       } else if (App.view === "graph") layoutGraph();
     }, 120));
@@ -1891,6 +1950,18 @@
         ]
       });
     }
+    // PC 宽屏（≥960px）三栏交互：卡片保持展开、滚轮/点击切卡；窄屏保持原三段式
+    function isWide() { return window.innerWidth >= 960; }
+    function applyDesktopMode() {
+      if (!CC.walletfan) return;
+      var wide = isWide();
+      CC.walletfan.setDesktop(wide);
+      if (wide && App.view === "wallet" && CC.walletfan.phase === 0) {
+        // 宽屏首次进入/由窄变宽：直接选中当前卡，保持一张卡完整展开
+        CC.walletfan.select(App.walletIndex);
+      }
+    }
+
     // 同步右栏详情 + 左侧身份列表高亮（宽屏三栏下两处都常驻，窄屏更新无害）
     function syncWalletPanels(i) {
       var ids = S.sortedIdentities();

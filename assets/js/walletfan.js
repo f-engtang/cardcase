@@ -86,6 +86,8 @@ window.CC = window.CC || {};
     this.fanV = 0;
     // 自动演示已关闭：保留导演参数与 runScript 实现，但不再触发（完全由用户手势/键盘驱动）
     this.auto = false; this.script = -START_HOLD; this.clock = 0; this.idleAt = 0; this.userReset = false;
+    // PC 宽屏三栏模式：卡片保持展开（选中态不收起）、滚轮/点击切卡。窄屏恒为 false，行为完全不变。
+    this.desktop = false;
     this.dotX = 0; this.dotY = 0; this.dotA = 0; this.dotS = 1;
     this.gStartX = 0; this.gStartY = 0; this.gTx = 0; this.gTy = 0;
     this.last = null; this.remainder = 0;
@@ -169,10 +171,15 @@ window.CC = window.CC || {};
     if (!this.n) return;
     if (this.phase === 2) {
       var next = this.selected + dir;
-      if (next >= 0 && next < this.n) {
-        if (next !== this.selected) this.select(next, user !== false);
-      } else if (dir < 0) {
-        this.deselect(true);
+      if (this.desktop) {
+        // PC：卡片保持展开，到边界停住不收起
+        if (next >= 0 && next < this.n && next !== this.selected) this.select(next, user !== false);
+      } else {
+        if (next >= 0 && next < this.n) {
+          if (next !== this.selected) this.select(next, user !== false);
+        } else if (dir < 0) {
+          this.deselect(true);
+        }
       }
     } else {
       this.moveFocus(dir, user !== false);
@@ -339,16 +346,21 @@ window.CC = window.CC || {};
     var sx = this.gStartX, sy = this.gStartY;
     var vertical = Math.abs(this.gTy) > Math.abs(this.gTx) * 1.2;
     if (moved < 9) {
-      // 点按：phase 0 → 展开；phase 1 → 选中点到的卡；phase 2 → 点当前卡/关闭区收起
-      if (this.phase === 0) {
+      var hit = this.hitCard(sx, sy);
+      if (this.desktop) {
+        // PC 三栏：卡片保持展开。点任意卡 → 切到那张（含当前卡，保持选中不收起）
+        if (this.phase === 0) this.expand(true);
+        else if (hit >= 0) this.select(hit, true);
+        else if (this.phase === 1) this.setPhase(0, true);  // 展开态点空白仍收起
+      } else if (this.phase === 0) {
+        // 手机/窄屏：保持原三段式
         this.expand(true);
       } else if (this.phase === 1) {
-        var i = this.hitCard(sx, sy);
-        if (i >= 0) this.select(i, true);
+        if (hit >= 0) this.select(hit, true);
         else this.setPhase(0, true);          // 点空白收起
       } else {
         var onClose = sy < this.m.top + 50 && sx < 70;
-        if (onClose || this.hitCard(sx, sy) === this.selected) this.deselect(true);
+        if (onClose || hit === this.selected) this.deselect(true);
       }
     } else if (vertical) {
       // 上下滑动直接切换卡片（上滑下一张、下滑上一张）
@@ -573,6 +585,14 @@ window.CC = window.CC || {};
     stage.addEventListener('pointerup', finish);
     stage.addEventListener('pointercancel', finish);
 
+    // PC 宽屏：滚轮在卡片区切换卡片（阻止页面滚动）；左右两栏各自原生滚动
+    stage.addEventListener('wheel', function (e) {
+      if (!driver || !driver.desktop || !driver.n) return;
+      e.preventDefault();
+      var dir = e.deltaY > 0 ? 1 : -1;
+      driver.swipeCard(dir, true);
+    }, { passive: false });
+
     bound = true;
   }
 
@@ -645,6 +665,10 @@ window.CC = window.CC || {};
     setActive: function (on) {
       active = !!on;
       if (driver) driver.last = null;    // 切回时避免 dt 突跳
+    },
+    // PC 宽屏三栏模式开关：开启后卡片保持展开、滚轮/点击切卡；窄屏关闭保持原三段式
+    setDesktop: function (on) {
+      if (driver) driver.desktop = !!on;
     },
     refresh: function () {
       if (!driver || !els.stage) return;
