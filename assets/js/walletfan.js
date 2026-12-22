@@ -46,6 +46,31 @@ window.CC = window.CC || {};
   }
   function skin(i) { return SKINS[((i % SKINS.length) + SKINS.length) % SKINS.length]; }
 
+  // 身份卡配色：优先用卡片自身的 --c（来自用户为身份选择的颜色），
+  // 参考 SKINS 仅在缺少 --c 时兜底。派生规则与原 CSS 渐变一致：亮面提亮、暗面压深、光晕提亮。
+  function parseHex(h) {
+    h = String(h || '').trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(h)) {
+      return [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+    }
+    if (/^#[0-9a-fA-F]{3}$/.test(h)) {
+      return [parseInt(h[1] + h[1], 16) / 255, parseInt(h[2] + h[2], 16) / 255, parseInt(h[3] + h[3], 16) / 255];
+    }
+    return null;
+  }
+  function mixRgb(a, b, t) {
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  }
+  function cardSkin(card, i) {
+    var c = card ? parseHex(card.style.getPropertyValue('--c')) : null;
+    if (!c) return skin(i);
+    return {
+      c0: mixRgb(c, [1, 1, 1], 0.16),
+      c1: mixRgb(c, [0, 0, 0], 0.38),
+      orb: mixRgb(c, [1, 1, 1], 0.62)
+    };
+  }
+
   // ── Driver：物理 + 导演 + 手势 ────────────────────────
   function Driver(opts) {
     opts = opts || {};
@@ -441,8 +466,8 @@ window.CC = window.CC || {};
   function paintSkin() {
     var m = driver && driver.m;
     for (var i = 0; i < els.cards.length; i++) {
-      var sk = skin(i);
       var card = els.cards[i];
+      var sk = cardSkin(card, i);
       card.classList.add('fan-card');
       if (m) {
         card.style.width = m.cardW + 'px';
@@ -475,7 +500,8 @@ window.CC = window.CC || {};
     g.className = 'fan-glow';
     var order = [0, 3, 1], stops = [];
     for (var i = 0; i < order.length; i++) {
-      var c = skin(order[i]).c0;
+      var idx = order[i];
+      var c = idx < els.cards.length ? cardSkin(els.cards[idx], idx).c0 : skin(idx).c0;
       stops.push('radial-gradient(circle at ' + (20 + 30 * i) + '% 86%,' + rgba(c, 0.22) + ',transparent 45%)');
     }
     g.style.background = stops.join(',');
