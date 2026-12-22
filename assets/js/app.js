@@ -42,7 +42,7 @@
   }
 
   // ── 应用状态 ────────────────────────────────────────────
-  var APP_VERSION = "1.3.21"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
+  var APP_VERSION = "1.3.22"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
   var App = {
     view: "wallet",
     walletIndex: 0,

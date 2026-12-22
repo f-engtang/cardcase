@@ -303,20 +303,27 @@ a { color: var(--accent); }
 .idcard-brand::before {
   content: ""; position: absolute; inset: 0;
   background: radial-gradient(120% 100% at 50% 50%, color-mix(in srgb, var(--bc, #fff) 55%, transparent), transparent 72%);
-  opacity: .22;
+  opacity: .22; transition: opacity .3s ease;
 }
+/* 字母徽标兜底：真实 Logo 未加载/加载失败时才显示，加载成功后彻底隐藏，避免两者重叠 */
 .idcard-brand .brand-abbr {
   font-size: clamp(150px, 40vw, 232px); font-weight: 800; line-height: 1; letter-spacing: -.09em;
   color: var(--bi, #fff); opacity: .17;
   text-shadow: 0 8px 40px rgba(0, 0, 0, .16);
-  transition: opacity .3s ease;
+  transition: opacity .25s ease;
 }
-/* 真实 Logo 加载成功 → 字母徽标退到底纹，Logo 成为主体；失败/离线 → 字母徽标保持兜底 */
-.idcard-brand.has-logo .brand-abbr { opacity: .06; }
+.idcard-brand.has-logo .brand-abbr { opacity: 0; }
+/* 真实 Logo：放大铺满卡片并提亮，弱化品牌色光晕与贴纸阴影，呈现"卡片本就是 Logo 背景"的一体感 */
+.idcard-brand.has-logo::before { opacity: 0; }
 .idcard-brand .brand-logo {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  width: 84%; height: 84%; object-fit: contain;
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.86);
+  width: 96%; height: 96%; object-fit: contain;
   opacity: .3; filter: saturate(.92) contrast(1.03) drop-shadow(0 10px 34px rgba(0, 0, 0, .18));
+  transition: opacity .35s ease, transform .45s cubic-bezier(.2, .85, .25, 1);
+}
+.idcard-brand.has-logo .brand-logo {
+  transform: translate(-50%, -50%) scale(1);
+  opacity: .78; filter: saturate(1.04) contrast(1.02);
 }
 
 /* 彩虹叠卡弹性展开（walletfan.js 驱动，弹簧逐帧写 transform，故卡片自身不做 transition） */
