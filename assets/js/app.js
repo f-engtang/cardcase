@@ -31,7 +31,8 @@
     copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
     undo: '<polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>',
     sparkle: '<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4L12 3z"/>',
-    layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>'
+    layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+    palette: '<path d="M12 2a10 10 0 1 0 0 20c1.4 0 2.4-1 2.4-2.2 0-.6-.2-1.1-.5-1.5-.3-.4-.5-.9-.5-1.4 0-1.2 1-2.2 2.2-2.2H18a4 4 0 0 0 4-4c0-4.4-4.5-8.7-10-8.7z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>'
   };
 
   function icon(name, size) {
@@ -857,12 +858,36 @@
   }
 
   // ── 身份卡编辑 ──────────────────────────────────────────
+  var ID_COLORS = ["#4C6FFF", "#0E9F8A", "#E2643B", "#8B5CF6", "#E0457B", "#D99A1E", "#2E9BD6", "#3F4756", "#12A150", "#C2410C"];
+
+  // 统一颜色为 #RRGGBB 大写；支持 3 位缩写、缺 # 的输入，非法返回 null
+  function normHex(v) {
+    v = String(v == null ? "" : v).trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) return v.toUpperCase();
+    if (/^[0-9a-fA-F]{6}$/.test(v)) return ("#" + v).toUpperCase();
+    if (/^#[0-9a-fA-F]{3}$/.test(v)) return ("#" + v[1] + v[1] + v[2] + v[2] + v[3] + v[3]).toUpperCase();
+    return null;
+  }
+
+  // 新建身份的默认颜色：取调色板里第一个还没被其他身份用过的颜色，避免随机撞色
+  function nextIdentityColor() {
+    var used = Object.create(null);
+    state.identities.forEach(function (it) {
+      var h = normHex(it.color);
+      if (h) used[h] = true;
+    });
+    for (var i = 0; i < ID_COLORS.length; i++) {
+      if (!used[ID_COLORS[i]]) return ID_COLORS[i];
+    }
+    return ID_COLORS[state.identities.length % ID_COLORS.length];
+  }
+
   function openIdentitySheet(id, onSaved) {
     var editing = id ? S.identityById(id) : null;
-    var colors = ["#4C6FFF", "#0E9F8A", "#E2643B", "#8B5CF6", "#E0457B", "#D99A1E", "#2E9BD6", "#3F4756", "#12A150", "#C2410C"];
+    var colors = ID_COLORS;
     var cur = editing
-      ? { type: editing.type, value: editing.value, label: editing.label || "", color: editing.color, note: editing.note || "" }
-      : { type: "email", value: "", label: "", color: colors[Math.floor(Math.random() * colors.length)], note: "" };
+      ? { type: editing.type, value: editing.value, label: editing.label || "", color: normHex(editing.color) || ID_COLORS[0], note: editing.note || "" }
+      : { type: "email", value: "", label: "", color: nextIdentityColor(), note: "" };
 
     var panel = openSheet(
       sheetHead(editing ? "编辑身份" : "新建身份", "邮箱或手机号，会成为卡包里的一张卡") +
@@ -878,7 +903,17 @@
       '<div class="field"><span class="field-label">卡片颜色</span>' +
       '<div class="swatches" id="idColors">' + colors.map(function (c) {
         return '<button class="swatch' + (c === cur.color ? " on" : "") + '" type="button" data-color="' + c + '" style="--c:' + c + '" aria-label="' + c + '"></button>';
-      }).join("") + "</div></div>" +
+      }).join("") +
+      '<button class="swatch custom" type="button" id="idCustomSwatch" aria-label="自定义颜色" title="自定义颜色"><span>+</span></button>' +
+      "</div>" +
+      '<div class="color-row">' +
+      '<span class="color-prev" id="idColorPrev" aria-hidden="true"></span>' +
+      '<input class="input color-hex" id="idColorHex" type="text" maxlength="7" placeholder="#RRGGBB" autocomplete="off" spellcheck="false" aria-label="颜色十六进制值">' +
+      '<label class="color-pick">' + icon("palette", 15) + "<span>调色盘</span>" +
+      '<input type="color" id="idColorNative" aria-label="打开调色盘"></label>' +
+      "</div>" +
+      '<p class="color-hint" id="idColorHint" hidden>已有其他身份用了这个颜色</p>' +
+      "</div>" +
       '<label class="field"><span class="field-label">备注（可选）</span>' +
       '<input class="input" id="idNote" placeholder="这张卡用来做什么" value="' + esc(cur.note) + '" maxlength="60" autocomplete="off"></label>' +
       '<p class="form-err" id="idErr" hidden></p>' +
@@ -905,12 +940,53 @@
         showErr("");
       });
     });
-    panel.querySelectorAll("#idColors .swatch").forEach(function (b) {
-      b.addEventListener("click", function () {
-        cur.color = b.dataset.color;
-        panel.querySelectorAll("#idColors .swatch").forEach(function (x) { x.classList.toggle("on", x === b); });
+    var customSw = panel.querySelector("#idCustomSwatch");
+    var prevEl = panel.querySelector("#idColorPrev");
+    var hexEl = panel.querySelector("#idColorHex");
+    var nativeEl = panel.querySelector("#idColorNative");
+    var hintEl = panel.querySelector("#idColorHint");
+
+    function colorUsedElsewhere(hex) {
+      return state.identities.some(function (it) {
+        return (!editing || it.id !== editing.id) && normHex(it.color) === hex;
       });
+    }
+    function paintColor(hex) {
+      var isPreset = colors.indexOf(hex) >= 0;
+      panel.querySelectorAll("#idColors .swatch[data-color]").forEach(function (x) {
+        x.classList.toggle("on", x.dataset.color === hex);
+      });
+      customSw.classList.toggle("on", !isPreset);
+      customSw.style.setProperty("--c", hex);
+      prevEl.style.background = hex;
+      if (document.activeElement !== hexEl) hexEl.value = hex;
+      if (nativeEl.value.toUpperCase() !== hex) nativeEl.value = hex.toLowerCase();
+      hintEl.hidden = !colorUsedElsewhere(hex);
+    }
+    function setColor(raw) {
+      var hex = normHex(raw);
+      if (!hex) return false;
+      cur.color = hex;
+      paintColor(hex);
+      return true;
+    }
+    panel.querySelectorAll("#idColors .swatch[data-color]").forEach(function (b) {
+      b.addEventListener("click", function () { setColor(b.dataset.color); });
     });
+    customSw.addEventListener("click", function () {
+      try { nativeEl.click(); } catch (e) {}
+    });
+    nativeEl.addEventListener("input", function () { setColor(nativeEl.value); });
+    nativeEl.addEventListener("change", function () { setColor(nativeEl.value); });
+    hexEl.addEventListener("input", function () {
+      if (/^#?[0-9a-fA-F]{6}$/.test(hexEl.value.trim())) setColor(hexEl.value);
+    });
+    hexEl.addEventListener("blur", function () {
+      var hex = normHex(hexEl.value);
+      if (hex) setColor(hex);
+      hexEl.value = cur.color;
+    });
+    paintColor(cur.color);
 
     panel.querySelector("#idSave").addEventListener("click", function () {
       var v = panel.querySelector("#idValue").value.trim();
