@@ -435,8 +435,6 @@ window.CC = window.CC || {};
 
     // 舞台高度随 phase 收缩：选中态只留卡片高度，详情面板紧跟其后，不再被推到屏幕外
     if (els.stage) els.stage.style.height = targetH.toFixed(1) + 'px';
-    // 选中态：详情面板上下滑动用于切换卡片，禁止页面跟着滚动
-    if (els.sheet) els.sheet.style.touchAction = phase === 2 ? 'none' : '';
 
     if (els.head) els.head.style.transform = 'translateY(' + (pl * 0.12 * (1 - pc)) + 'px)';
 
@@ -575,32 +573,6 @@ window.CC = window.CC || {};
     stage.addEventListener('pointerup', finish);
     stage.addEventListener('pointercancel', finish);
 
-    // 选中态：在下方详情面板区域上下滑动同样直接切换卡片
-    var sheet = els.sheet;
-    if (sheet) {
-      var dpid = null, dsx = 0, dsy = 0, dfired = false;
-      sheet.addEventListener('pointerdown', function (e) {
-        if (driver.phase !== 2) return;
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        if (e.target.closest('button,a,input,textarea,select')) return;
-        dpid = e.pointerId; dsx = e.clientX; dsy = e.clientY; dfired = false;
-        try { sheet.setPointerCapture(dpid); } catch (err) {}
-      });
-      sheet.addEventListener('pointermove', function (e) {
-        if (dpid == null || e.pointerId !== dpid || dfired) return;
-        var dx = e.clientX - dsx, dy = e.clientY - dsy;
-        if (Math.abs(dy) > 36 && Math.abs(dy) > Math.abs(dx) * 1.2) {
-          dfired = true;
-          driver.swipeCard(dy < 0 ? 1 : -1, true);
-        }
-      });
-      function sheetEnd(e) {
-        if (dpid == null || (e && e.pointerId !== dpid)) return;
-        dpid = null;
-      }
-      sheet.addEventListener('pointerup', sheetEnd);
-      sheet.addEventListener('pointercancel', sheetEnd);
-    }
     bound = true;
   }
 

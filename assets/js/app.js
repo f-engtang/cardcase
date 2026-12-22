@@ -42,7 +42,7 @@
   }
 
   // ── 应用状态 ────────────────────────────────────────────
-  var APP_VERSION = "1.3.13"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
+  var APP_VERSION = "1.3.14"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
   var App = {
     view: "wallet",
     walletIndex: 0,
@@ -1901,7 +1901,7 @@
           if (tip) {
             tip.textContent = p === 0 ? "点卡片展开全部 · 上下滑动切换 · 展开后再点卡片看账号"
               : p === 1 ? "上下滑动切换卡片 · 点一张卡片查看账号"
-              : "上下滑动切换卡片 · 点当前卡片收起";
+              : "滑动卡片切换 · 点当前卡片收起";
           }
           App.walletIndex = CC.walletfan.focus;
         }
