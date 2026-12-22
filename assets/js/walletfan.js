@@ -295,7 +295,7 @@ window.CC = window.CC || {};
           // PC 卡匣(carousel)：焦点卡正面居中，其余按相对焦点的序号在上下紧凑排列。
           // rel = i - focus；rel=0 居中完整显示，其余每档错开 cardH*0.42，最多露 ±2 张。
           var rel = i - this.focus;
-          var unit = m.cardH * 0.42;
+          var unit = m.cardH * 0.5;
           // 超过 ±2 的卡停在 ±2 位置（opacity=0），避免把舞台内容撑得过高
           var slot = rel < -2 ? -2 : rel > 2 ? 2 : rel;
           target = m.carouselCenterY + slot * unit;
@@ -525,9 +525,15 @@ window.CC = window.CC || {};
     var detailH = els.sheet ? (els.sheet.offsetHeight || 150) : 150;
     // 展开态每张卡露出的间距：约 0.6 张卡高，固定公式（不依赖会被 render 改写舞台高度）
     var fanGap = Math.max(PEEK, Math.round(cardH * 0.6));
-    // PC 卡匣(carousel)：焦点卡正面居中，上下各露一张倾斜卡。舞台只需约 2.4 张卡高。
-    var carouselH = Math.round(cardH * 2.05);
-    var carouselCenterY = Math.round(cardH * 0.72);
+    // PC 卡匣(carousel)：焦点卡正面居中，上下各露一张倾斜卡。
+    // 卡片放大填满中栏；舞台高度按视口可用高度收紧，焦点卡落在可用区中部，减少上下留白。
+    var pcCardW = Math.min(W - 40, 520);
+    if (window.innerWidth >= 960) { cardW = pcCardW; cardH = Math.round(cardW * 0.6); }
+    var vh = window.innerHeight || 800;
+    var avail = Math.max(360, vh - 250);               // 顶栏+标题+底栏之外的可用高度
+    var carouselH = Math.round(Math.min(avail, cardH * 2.1));
+    // 焦点卡中心：放在舞台上半部，给下方相邻卡留出露出空间
+    var carouselCenterY = Math.round((carouselH - cardH) * 0.32);
     return {
       W: W, top: top, cardW: cardW, cardH: cardH,
       H: Math.max(stage.clientHeight || 300, 300),

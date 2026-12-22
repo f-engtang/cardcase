@@ -455,7 +455,7 @@ a { color: var(--accent); }
   #view-wallet.active .deck { grid-area: deck; }
   #view-wallet.active .deck-stage { min-height: 300px; }
   /* 光晕收窄到卡片宽度居中，避免铺满中栏形成两侧溢出的矩形色块 */
-  #view-wallet.active .fan-glow { left: 50%; right: auto; width: 400px; transform: translateX(-50%); }
+  #view-wallet.active .fan-glow { left: 50%; right: auto; width: min(520px, calc(100% - 40px)); transform: translateX(-50%); }
   /* 卡匣模式不需要底部光晕 */
   #view-wallet.active[data-carousel="1"] .fan-glow { opacity: 0 !important; }
 
