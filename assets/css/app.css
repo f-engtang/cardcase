@@ -456,6 +456,47 @@ a { color: var(--accent); }
   #view-wallet.active .deck-stage { min-height: 300px; }
   /* 光晕收窄到卡片宽度居中，避免铺满中栏形成两侧溢出的矩形色块 */
   #view-wallet.active .fan-glow { left: 50%; right: auto; width: 400px; transform: translateX(-50%); }
+  /* 卡匣模式不需要底部光晕 */
+  #view-wallet.active[data-carousel="1"] .fan-glow { opacity: 0 !important; }
+
+  /* ── PC 卡匣(carousel)：焦点卡正面居中，上下卡倾斜露出，切换淡入淡出 ── */
+  #view-wallet.active .deck-stage { perspective: 1100px; }
+  #view-wallet.active .fan-card[data-cs] {
+    transform-origin: 50% 50%;
+    transition: transform .5s cubic-bezier(.2, .8, .2, 1), opacity .42s ease, box-shadow .3s ease;
+    transform: translate3d(0, var(--ty, 0px), 0) scale(1) rotateX(0deg);
+    opacity: 1;
+    will-change: transform, opacity;
+  }
+  /* 焦点卡：完整正面，略放大 */
+  #view-wallet.active .fan-card[data-cs="cur"] {
+    transform: translate3d(0, var(--ty, 0px), 0) scale(1.02) rotateX(0deg);
+    opacity: 1;
+  }
+  /* 上方相邻：向后仰，淡出 */
+  #view-wallet.active .fan-card[data-cs="up1"] {
+    transform: translate3d(0, var(--ty, 0px), 0) scale(.88) rotateX(34deg);
+    opacity: .58;
+  }
+  /* 下方相邻：向前倾，淡出 */
+  #view-wallet.active .fan-card[data-cs="dn1"] {
+    transform: translate3d(0, var(--ty, 0px), 0) scale(.88) rotateX(-30deg);
+    opacity: .62;
+  }
+  /* 更远的两张：更斜更淡，仅作氛围 */
+  #view-wallet.active .fan-card[data-cs="up2"] {
+    transform: translate3d(0, var(--ty, 0px), 0) scale(.76) rotateX(44deg);
+    opacity: .26;
+  }
+  #view-wallet.active .fan-card[data-cs="dn2"] {
+    transform: translate3d(0, var(--ty, 0px), 0) scale(.76) rotateX(-40deg);
+    opacity: .3;
+  }
+  #view-wallet.active .fan-card[data-cs="far"] { opacity: 0; pointer-events: none; }
+  /* 卡匣下露出卡不需要常驻徽章（焦点卡已有完整信息），避免倾斜后文字错乱 */
+  #view-wallet.active .fan-card[data-cs]:not([data-cs="cur"]) .idcard-count,
+  #view-wallet.active .fan-card[data-cs]:not([data-cs="cur"]) .idcard-peek-value,
+  #view-wallet.active .fan-card[data-cs]:not([data-cs="cur"]) .idcard-peek-kind { opacity: 0 !important; }
   /* 宽屏三栏下右栏详情已自解释，隐藏底部提示避免与固定底栏重叠 */
   #view-wallet.active .deck-tip { grid-area: tip; display: none; }
   /* 宽屏：详情面板常驻右栏，跳过 walletfan 的下滑淡入动画（内联样式用 !important 覆盖） */

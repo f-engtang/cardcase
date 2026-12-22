@@ -291,12 +291,18 @@ window.CC = window.CC || {};
           // 选中态：选中卡置顶，其余下沉（参考原逻辑）
           if (isSel) target = m.selY + Math.max(0, pl) * 0.6;
           else target = m.H + 30 + (i < sel ? i : i - 1) * 26;
+        } else if (this.desktop && phase === 1) {
+          // PC 卡匣(carousel)：焦点卡正面居中，其余按相对焦点的序号在上下紧凑排列。
+          // rel = i - focus；rel=0 居中完整显示，其余每档错开 cardH*0.42，最多露 ±2 张。
+          var rel = i - this.focus;
+          var unit = m.cardH * 0.42;
+          // 超过 ±2 的卡停在 ±2 位置（opacity=0），避免把舞台内容撑得过高
+          var slot = rel < -2 ? -2 : rel > 2 ? 2 : rel;
+          target = m.carouselCenterY + slot * unit;
         } else {
-          // 堆叠(0) / 展开(1)：固定槽位，fan 决定间距。
+          // 堆叠(0) / 手机展开(1)：固定槽位，fan 决定间距。
           // 焦点只做视觉强调（放大 + 置顶浮到最上层），卡片不平移、保持在自己的位置——
-          // 与用户确认的效果一致：切到哪张，哪张就浮在最上层完整显示，上下仍露出相邻卡。
-          // 固定槽位也避免反复切换导致的"上跑/遮挡"累积错乱。
-          // phase 0：PEEK=58 堆叠；phase 1：fanGap 展开成扇形
+          // 固定槽位避免反复切换导致的"上跑/遮挡"累积错乱。
           var gap = PEEK + (m.fanGap - PEEK) * fan;
           target = m.stackTop + i * gap + pl * (0.25 + 0.2 * i);
         }
@@ -383,28 +389,54 @@ window.CC = window.CC || {};
     var stackH = m.stackTop + Math.max(0, m.count - 1) * PEEK + m.cardH + 24;
     var expandH = m.stackTop + Math.max(0, m.count - 1) * m.fanGap + m.cardH + 24;
     var detailH = m.selY + m.cardH + 18;
-    var targetH = phase === 2 ? detailH : (stackH + (expandH - stackH) * fan);
+    // PC 展开态用卡匣紧凑高度（只露焦点±2 张），其余按 fan 插值
+    var targetH = phase === 2 ? detailH
+      : (d.desktop ? (stackH + (m.carouselH - stackH) * fan) : (stackH + (expandH - stackH) * fan));
 
+    var carousel = d.desktop && phase === 1;
+    var viewEl = document.getElementById('view-wallet');
+    if (viewEl) {
+      if (carousel) viewEl.setAttribute('data-carousel', '1');
+      else viewEl.removeAttribute('data-carousel');
+    }
     for (var i = 0; i < els.cards.length && i < d.n; i++) {
       var card = els.cards[i];
-      var tilt = clamp(-d.v[i] * 0.011, -16, 16);
-      var th = tilt * Math.PI / 180;
-      var s = d.sc[i];
       var ty = d.y[i];
-      // 焦点卡轻微放大；展开态焦点更明显
-      var focusBoost = (phase !== 2 && i === d.focus) ? (0.04 + 0.04 * fan) : 0;
-      s = s * (1 + focusBoost);
-      var m7 = (-s * Math.sin(th)) / persp;
-      var e = s * Math.cos(th) + ty * m7;
-      card.style.transform = 'matrix3d(' + [s,0,0,0, 0,e,0,m7, 0,0,1,0, 0,ty,0,1].join(',') + ')';
-      // 堆叠/展开：焦点卡置顶；选中态：选中卡置顶
-      var topIdx = phase === 2 ? d.selected : d.focus;
-      card.style.zIndex = String(i === topIdx ? 60 : i + 2);
-      // 超出当前舞台的卡隐藏。堆叠/展开态用动态舞台高度 targetH（展开时舞台会变高），
-      // 选中态非选中卡沉到 m.H 之下仍要隐藏。
-      var boundH = phase === 2 ? m.H : targetH;
-      card.style.opacity = (ty > boundH + 24 || ty + m.cardH < -40) ? '0' : '1';
-      card.classList.toggle('is-current', phase === 2 ? i === d.selected : i === d.focus);
+
+      if (carousel) {
+        // PC 卡匣：用 CSS transition 驱动淡入淡出 + 3D 倾斜（transform 由 CSS 类控制，不逐帧写）
+        var rel = i - d.focus;
+        var ar = Math.abs(rel);
+        var state = ar === 0 ? 'cur' : ar === 1 ? (rel < 0 ? 'up1' : 'dn1') : ar === 2 ? (rel < 0 ? 'up2' : 'dn2') : 'far';
+        if (card._cs !== state) { card.dataset.cs = state; card._cs = state; }
+        card.style.zIndex = String(ar === 0 ? 60 : 40 - ar);
+        card.style.opacity = '';            // 交给 CSS（[data-cs] 规则）控制淡入淡出
+        card.classList.toggle('is-current', ar === 0);
+        // 清除非 carousel 分支残留的内联 transform，让 CSS 的 [data-cs] 规则接管
+        if (card.style.transform) card.style.transform = '';
+        // 位移写进 CSS 变量，旋转/缩放由 CSS 的 [data-cs] 规则组合
+        card.style.setProperty('--ty', ty.toFixed(1) + 'px');
+      } else {
+        var tilt = clamp(-d.v[i] * 0.011, -16, 16);
+        var th = tilt * Math.PI / 180;
+        var s = d.sc[i];
+        // 焦点卡轻微放大；展开态焦点更明显
+        var focusBoost = (phase !== 2 && i === d.focus) ? (0.04 + 0.04 * fan) : 0;
+        s = s * (1 + focusBoost);
+        var m7 = (-s * Math.sin(th)) / persp;
+        var e = s * Math.cos(th) + ty * m7;
+        card.style.transform = 'matrix3d(' + [s,0,0,0, 0,e,0,m7, 0,0,1,0, 0,ty,0,1].join(',') + ')';
+        if (card._cs) { delete card.dataset.cs; card._cs = ''; }
+        if (card.style.getPropertyValue('--ty')) card.style.removeProperty('--ty');
+        // 堆叠/展开：焦点卡置顶；选中态：选中卡置顶
+        var topIdx = phase === 2 ? d.selected : d.focus;
+        card.style.zIndex = String(i === topIdx ? 60 : i + 2);
+        // 超出当前舞台的卡隐藏。堆叠/展开态用动态舞台高度 targetH（展开时舞台会变高），
+        // 选中态非选中卡沉到 m.H 之下仍要隐藏。
+        var boundH = phase === 2 ? m.H : targetH;
+        card.style.opacity = (ty > boundH + 24 || ty + m.cardH < -40) ? '0' : '1';
+        card.classList.toggle('is-current', phase === 2 ? i === d.selected : i === d.focus);
+      }
       // 紧贴焦点卡下方的那张卡，其顶部被焦点卡不透明卡面盖住，账号数徽章需下移到真正露出的区间
       var cnt = card.querySelector('.idcard-count');
       var peek = phase !== 2 && i === d.focus + 1;
@@ -493,11 +525,15 @@ window.CC = window.CC || {};
     var detailH = els.sheet ? (els.sheet.offsetHeight || 150) : 150;
     // 展开态每张卡露出的间距：约 0.6 张卡高，固定公式（不依赖会被 render 改写舞台高度）
     var fanGap = Math.max(PEEK, Math.round(cardH * 0.6));
+    // PC 卡匣(carousel)：焦点卡正面居中，上下各露一张倾斜卡。舞台只需约 2.4 张卡高。
+    var carouselH = Math.round(cardH * 2.05);
+    var carouselCenterY = Math.round(cardH * 0.72);
     return {
       W: W, top: top, cardW: cardW, cardH: cardH,
       H: Math.max(stage.clientHeight || 300, 300),
       stackTop: stackTop, selY: selY, sheetTop: selY + cardH + 22,
-      detailH: detailH, count: els.cards.length, fanGap: fanGap
+      detailH: detailH, count: els.cards.length, fanGap: fanGap,
+      carouselH: carouselH, carouselCenterY: carouselCenterY
     };
   }
 
