@@ -222,6 +222,58 @@
     else if (v === "settings") renderSettings();
   }
 
+  // ── 身份归属识别：手机号运营商 / 邮箱服务商 ──────────────
+  var CARRIER_PREFIX = {
+    "中国电信": ["133", "149", "153", "162", "173", "177", "180", "181", "189", "190", "191", "193", "199"],
+    "中国移动": ["134", "135", "136", "137", "138", "139", "147", "148", "150", "151", "152", "157", "158", "159", "165", "172", "178", "182", "183", "184", "187", "188", "195", "197", "198"],
+    "中国联通": ["130", "131", "132", "145", "146", "155", "156", "166", "167", "171", "175", "176", "185", "186", "196"],
+    "中国广电": ["192"]
+  };
+  var CARRIER_170 = {
+    "1700": "中国电信", "1701": "中国电信", "1702": "中国电信",
+    "1703": "中国移动", "1705": "中国移动", "1706": "中国移动",
+    "1704": "中国联通", "1707": "中国联通", "1708": "中国联通", "1709": "中国联通"
+  };
+  var MAIL_PROVIDERS = {
+    "gmail.com": "Gmail", "googlemail.com": "Gmail",
+    "outlook.com": "Outlook", "outlook.cn": "Outlook", "hotmail.com": "Outlook", "hotmail.co.uk": "Outlook", "live.com": "Outlook", "msn.com": "Outlook",
+    "qq.com": "QQ邮箱", "foxmail.com": "QQ邮箱",
+    "163.com": "网易邮箱", "126.com": "网易邮箱", "yeah.net": "网易邮箱", "188.com": "网易邮箱",
+    "139.com": "139邮箱", "189.cn": "天翼邮箱",
+    "sina.com": "新浪邮箱", "sina.cn": "新浪邮箱", "sohu.com": "搜狐邮箱",
+    "aliyun.com": "阿里邮箱", "alibaba-inc.com": "阿里邮箱",
+    "icloud.com": "iCloud", "me.com": "iCloud", "mac.com": "iCloud",
+    "yahoo.com": "Yahoo", "yahoo.co.jp": "Yahoo", "yahoo.co.uk": "Yahoo",
+    "proton.me": "Proton", "protonmail.com": "Proton", "pm.me": "Proton",
+    "fastmail.com": "Fastmail", "gmx.com": "GMX", "gmx.net": "GMX", "gmx.de": "GMX",
+    "zoho.com": "Zoho", "zoho.eu": "Zoho", "yandex.com": "Yandex", "yandex.ru": "Yandex",
+    "tuta.com": "Tuta", "tutanota.com": "Tuta", "hey.com": "HEY", "aol.com": "AOL",
+    "naver.com": "Naver", "daum.net": "Daum", "hanmail.net": "Daum",
+    "mail.ru": "Mail.ru", "web.de": "Web.de", "t-online.de": "T-Online"
+  };
+
+  function phoneCarrier(v) {
+    var d = String(v || "").replace(/[^\d]/g, "");
+    if (d.length === 13 && d.indexOf("86") === 0) d = d.slice(2);
+    if (d.length !== 11) return "";
+    var p4 = d.slice(0, 4), p3 = d.slice(0, 3);
+    if (p4.charAt(0) === "1" && p4.charAt(1) === "7" && p4.charAt(2) === "0") return CARRIER_170[p4] || "";
+    for (var name in CARRIER_PREFIX) {
+      if (CARRIER_PREFIX[name].indexOf(p3) >= 0) return name;
+    }
+    return "";
+  }
+
+  function identityProvider(it) {
+    if (!it) return "";
+    if (it.type === "phone") return phoneCarrier(it.value) || "SIM";
+    var v = String(it.value || "");
+    var at = v.lastIndexOf("@");
+    var dom = at >= 0 ? v.slice(at + 1).toLowerCase().trim() : "";
+    if (!dom) return "EMAIL";
+    return MAIL_PROVIDERS[dom] || dom;
+  }
+
   // ── 卡包 ────────────────────────────────────────────────
   function cardHTML(it, i) {
     var n = state.accounts.filter(function (a) { return a.identityId === it.id; }).length;
@@ -230,7 +282,7 @@
     var ink = readableInk(it.color);
     return '<article class="idcard ' + (isPhone ? "sim" : "email") + '" data-id="' + esc(it.id) + '" data-i="' + i + '" style="--c:' + esc(it.color) + ";--ink:" + ink + '">' +
       '<div class="idcard-top">' +
-      '<span class="idcard-kind">' + (isPhone ? "SIM" : "EMAIL") + "</span>" +
+      '<span class="idcard-kind">' + esc(identityProvider(it)) + "</span>" +
       '<span class="idcard-label">' + esc(it.label || (isPhone ? "手机号" : "邮箱")) + "</span>" +
       "</div>" +
       '<span class="idcard-count">' + n + " 个账号</span>" +
