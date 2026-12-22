@@ -325,6 +325,16 @@ a { color: var(--accent); }
   transform: translate(-50%, -50%) scale(1);
   opacity: .78; filter: saturate(1.04) contrast(1.02);
 }
+/* 内置矢量 Logo：放大不失真、无锯齿。单色品牌色融入卡片，像原生背景水印 */
+.idcard-brand .brand-vector {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.9);
+  width: 96%; height: 96%;
+  fill: var(--bc, #fff);
+  opacity: 0; filter: drop-shadow(0 8px 26px rgba(0, 0, 0, .14));
+  transition: opacity .4s ease, transform .5s cubic-bezier(.2, .85, .25, 1);
+}
+.idcard-brand.is-vector .brand-vector { opacity: .66; transform: translate(-50%, -50%) scale(1); }
+.idcard-brand.is-vector::before { opacity: 0; }
 
 /* 彩虹叠卡弹性展开（walletfan.js 驱动，弹簧逐帧写 transform，故卡片自身不做 transition） */
 .deck-stage { overflow: hidden; }

@@ -42,7 +42,7 @@
   }
 
   // ── 应用状态 ────────────────────────────────────────────
-  var APP_VERSION = "1.3.22"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
+  var APP_VERSION = "1.3.23"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
   var App = {
     view: "wallet",
     walletIndex: 0,
@@ -292,24 +292,40 @@
   var PROVIDER_SITE = {
     "Gmail": "gmail", "Outlook": "outlook", "QQ邮箱": "qqmail",
     "网易邮箱": "mail163", "iCloud": "icloud", "Proton": "proton",
-    "Fastmail": "fastmail", "Zoho": "zoho", "天翼邮箱": "189",
+    "Fastmail": "fastmail", "Zoho": "zoho", "阿里邮箱": "aliyunmail", "天翼邮箱": "189",
     "中国移动": "10086", "中国联通": "10010", "中国电信": "189"
   };
   function identityBrand(it) {
     var name = identityProvider(it);
     var id = PROVIDER_SITE[name];
     var site = id && CC.SITE_MAP ? CC.SITE_MAP.get(id) : null;
-    if (!site) return null;
-    return { name: name, color: site.color, ink: site.ink, abbr: site.abbr, domain: site.domain };
+    var vec = CC.BRAND_LOGOS && CC.BRAND_LOGOS[name];
+    // 有矢量 Logo 即可作为品牌背景（即使站点库无条目）；否则需站点库提供域名/徽标
+    if (!site && !vec) return null;
+    return {
+      name: name,
+      color: site ? site.color : "#5B6472",
+      ink: site ? site.ink : "#ffffff",
+      abbr: site ? site.abbr : "?",
+      domain: site ? site.domain : ""
+    };
   }
   function brandBgHTML(brand) {
+    var vec = CC.BRAND_LOGOS && CC.BRAND_LOGOS[brand.name];
     var logo = "";
-    if (state.settings.useFavicon && brand.domain) {
+    var cls = "idcard-brand";
+    if (vec) {
+      // 内置矢量 Logo：无限清晰、无锯齿、离线可用。内联即视为已加载，字母徽标隐藏。
+      cls += " has-logo is-vector";
+      logo = '<svg class="brand-vector" viewBox="' + esc(vec.box) + '" aria-hidden="true">' +
+        '<path d="' + esc(vec.d) + '"/></svg>';
+    } else if (state.settings.useFavicon && brand.domain) {
+      // 图标库无矢量的品牌（Outlook / 网易邮箱 / 运营商等）：回退到 favicon
       logo = '<img class="brand-logo" src="https://icons.duckduckgo.com/ip3/' + encodeURIComponent(brand.domain) +
         '.ico" alt="" loading="lazy" onload="this.parentNode.classList.add(\'has-logo\')" onerror="this.style.display=\'none\'">';
     }
-    // 字母徽标铺底兜底；真实 Logo 加载成功时盖在其上，加载失败/离线时自动露出字母徽标
-    return '<div class="idcard-brand" aria-hidden="true" style="--bc:' + esc(brand.color) + ';--bi:' + esc(brand.ink) + '">' +
+    // 字母徽标铺底兜底；矢量/favicon 存在时隐藏，均无时露出字母徽标
+    return '<div class="' + cls + '" aria-hidden="true" style="--bc:' + esc(brand.color) + ';--bi:' + esc(brand.ink) + '">' +
       '<span class="brand-abbr">' + esc(brand.abbr) + "</span>" + logo + "</div>";
   }
 
