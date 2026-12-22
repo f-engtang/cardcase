@@ -42,7 +42,7 @@
   }
 
   // ── 应用状态 ────────────────────────────────────────────
-  var APP_VERSION = "1.3.20"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
+  var APP_VERSION = "1.3.21"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
   var App = {
     view: "wallet",
     walletIndex: 0,
@@ -54,6 +54,18 @@
   };
   var syncPwd = ""; // 仅存于当前页面内存
   var morph = null; // CC.layoutmorph 控制器
+
+  // PC 宽屏（≥960px）三栏交互：卡片保持展开、滚轮/点击切卡；窄屏保持原三段式。
+  // 放在模块顶层，供 init 与 resize 回调共用（此前定义在 init 内，resize 回调引用会抛 ReferenceError）。
+  function isWide() { return window.innerWidth >= 960; }
+  function applyDesktopMode() {
+    if (!CC.walletfan) return;
+    var wide = isWide();
+    CC.walletfan.setDesktop(wide);
+    if (wide && App.view === "wallet" && CC.walletfan.phase === 0) {
+      CC.walletfan.expand();
+    }
+  }
 
   // ── 小工具 ──────────────────────────────────────────────
   function readableInk(hex) {
@@ -275,12 +287,42 @@
     return MAIL_PROVIDERS[dom] || dom;
   }
 
+  // 归属名 → 内置站点库 id（用于卡片品牌背景）。图标库里没有的归属不在此表，
+  // 保持原来的 @ / SIM 水印，不做品牌背景（离线、无依赖）。
+  var PROVIDER_SITE = {
+    "Gmail": "gmail", "Outlook": "outlook", "QQ邮箱": "qqmail",
+    "网易邮箱": "mail163", "iCloud": "icloud", "Proton": "proton",
+    "Fastmail": "fastmail", "Zoho": "zoho", "天翼邮箱": "189",
+    "中国移动": "10086", "中国联通": "10010", "中国电信": "189"
+  };
+  function identityBrand(it) {
+    var name = identityProvider(it);
+    var id = PROVIDER_SITE[name];
+    var site = id && CC.SITE_MAP ? CC.SITE_MAP.get(id) : null;
+    if (!site) return null;
+    return { name: name, color: site.color, ink: site.ink, abbr: site.abbr, domain: site.domain };
+  }
+  function brandBgHTML(brand) {
+    var logo = "";
+    if (state.settings.useFavicon && brand.domain) {
+      logo = '<img class="brand-logo" src="https://icons.duckduckgo.com/ip3/' + encodeURIComponent(brand.domain) +
+        '.ico" alt="" loading="lazy" onload="this.parentNode.classList.add(\'has-logo\')" onerror="this.style.display=\'none\'">';
+    }
+    // 字母徽标铺底兜底；真实 Logo 加载成功时盖在其上，加载失败/离线时自动露出字母徽标
+    return '<div class="idcard-brand" aria-hidden="true" style="--bc:' + esc(brand.color) + ';--bi:' + esc(brand.ink) + '">' +
+      '<span class="brand-abbr">' + esc(brand.abbr) + "</span>" + logo + "</div>";
+  }
+
   // ── 卡包 ────────────────────────────────────────────────
   function cardHTML(it, i) {
     var n = state.accounts.filter(function (a) { return a.identityId === it.id; }).length;
     var isPhone = it.type === "phone";
     var val = S.displayIdentity(it, state.settings.privacy);
     var ink = readableInk(it.color);
+    var brand = identityBrand(it);
+    var bgHTML = brand ? brandBgHTML(brand) : (isPhone
+      ? '<svg class="sim-chip" viewBox="0 0 48 62" aria-hidden="true"><path d="M10 2h20l14 14v42a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z" fill="rgba(255,255,255,.14)" stroke="rgba(255,255,255,.55)" stroke-width="2"/><rect x="14" y="24" width="26" height="24" rx="4" fill="rgba(255,255,255,.82)"/><path d="M14 32h26M14 40h26M22 24v24M32 24v24" stroke="rgba(0,0,0,.35)" stroke-width="1.6"/></svg>'
+      : '<div class="idcard-wm" aria-hidden="true">@</div>');
     return '<article class="idcard ' + (isPhone ? "sim" : "email") + '" data-id="' + esc(it.id) + '" data-i="' + i + '" style="--c:' + esc(it.color) + ";--ink:" + ink + '">' +
       '<div class="idcard-top">' +
       '<span class="idcard-kind">' + esc(identityProvider(it)) + "</span>" +
@@ -289,9 +331,7 @@
       '<span class="idcard-count">' + n + " 个账号</span>" +
       '<span class="idcard-peek-kind">' + esc(identityProvider(it)) + "</span>" +
       '<span class="idcard-peek-value">' + esc(val) + "</span>" +
-      (isPhone
-        ? '<svg class="sim-chip" viewBox="0 0 48 62" aria-hidden="true"><path d="M10 2h20l14 14v42a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z" fill="rgba(255,255,255,.14)" stroke="rgba(255,255,255,.55)" stroke-width="2"/><rect x="14" y="24" width="26" height="24" rx="4" fill="rgba(255,255,255,.82)"/><path d="M14 32h26M14 40h26M22 24v24M32 24v24" stroke="rgba(0,0,0,.35)" stroke-width="1.6"/></svg>'
-        : '<div class="idcard-wm" aria-hidden="true">@</div>') +
+      bgHTML +
       '<div class="idcard-value">' + esc(val) + "</div>" +
       '<div class="idcard-foot">' +
       "<span>" + n + " 个账号</span>" +
@@ -1897,11 +1937,16 @@
     if (!state || !state.settings || !state.settings.useFavicon) return;
     if (!("serviceWorker" in navigator) || !navigator.serviceWorker.controller) return;
     var seen = favPrimed || (favPrimed = Object.create(null));
-    state.accounts.forEach(function (a) {
-      var dom = a && a.siteDomain;
+    function prime(dom) {
       if (!dom || seen[dom]) return;
       seen[dom] = true;
       fetch("https://icons.duckduckgo.com/ip3/" + encodeURIComponent(dom) + ".ico", { mode: "no-cors" }).catch(function () {});
+    }
+    state.accounts.forEach(function (a) { prime(a && a.siteDomain); });
+    // 身份品牌 Logo 也预取一次，交给 SW 写入长期缓存，后续卡片背景读缓存不再重复联网
+    (state.identities || []).forEach(function (it) {
+      var brand = identityBrand(it);
+      if (brand) prime(brand.domain);
     });
   }
 
@@ -1951,18 +1996,6 @@
         ]
       });
     }
-    // PC 宽屏（≥960px）三栏交互：卡片保持展开、滚轮/点击切卡；窄屏保持原三段式
-    function isWide() { return window.innerWidth >= 960; }
-    function applyDesktopMode() {
-      if (!CC.walletfan) return;
-      var wide = isWide();
-      CC.walletfan.setDesktop(wide);
-      if (wide && App.view === "wallet" && CC.walletfan.phase === 0) {
-        // 宽屏首次进入/由窄变宽：直接扇形展开全部卡片，焦点卡置顶
-        CC.walletfan.expand();
-      }
-    }
-
     // 同步右栏详情 + 左侧身份列表高亮（宽屏三栏下两处都常驻，窄屏更新无害）
     function syncWalletPanels(i) {
       var ids = S.sortedIdentities();

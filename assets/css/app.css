@@ -293,6 +293,32 @@ a { color: var(--accent); }
 }
 .sim-chip { position: absolute; right: 24px; top: 50px; width: 46px; height: 60px; opacity: .94; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .18)); }
 
+/* 运营商 / 邮箱品牌背景：铺满整张卡片做半透明水印。真实 Logo 优先，字母徽标兜底。
+   层级 z-index:0 在文字(2/3)之下；品牌色由 --bc 提供，仅用于极淡的光晕。 */
+.idcard-brand {
+  position: absolute; inset: 0; z-index: 0; border-radius: inherit;
+  display: grid; place-items: center; overflow: hidden;
+  pointer-events: none; user-select: none; -webkit-user-select: none;
+}
+.idcard-brand::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(120% 100% at 50% 50%, color-mix(in srgb, var(--bc, #fff) 55%, transparent), transparent 72%);
+  opacity: .22;
+}
+.idcard-brand .brand-abbr {
+  font-size: clamp(150px, 40vw, 232px); font-weight: 800; line-height: 1; letter-spacing: -.09em;
+  color: var(--bi, #fff); opacity: .17;
+  text-shadow: 0 8px 40px rgba(0, 0, 0, .16);
+  transition: opacity .3s ease;
+}
+/* 真实 Logo 加载成功 → 字母徽标退到底纹，Logo 成为主体；失败/离线 → 字母徽标保持兜底 */
+.idcard-brand.has-logo .brand-abbr { opacity: .06; }
+.idcard-brand .brand-logo {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 84%; height: 84%; object-fit: contain;
+  opacity: .3; filter: saturate(.92) contrast(1.03) drop-shadow(0 10px 34px rgba(0, 0, 0, .18));
+}
+
 /* 彩虹叠卡弹性展开（walletfan.js 驱动，弹簧逐帧写 transform，故卡片自身不做 transition） */
 .deck-stage { overflow: hidden; }
 .idcard.fan-card {
