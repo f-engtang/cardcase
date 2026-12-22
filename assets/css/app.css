@@ -493,10 +493,33 @@ a { color: var(--accent); }
     opacity: .3;
   }
   #view-wallet.active .fan-card[data-cs="far"] { opacity: 0; pointer-events: none; }
-  /* 卡匣下露出卡不需要常驻徽章（焦点卡已有完整信息），避免倾斜后文字错乱 */
+
+  /* ── 露出卡显示信息：上方卡露顶部(归属+标签)，下方卡露底部(身份值+账号数) ── */
+  /* 焦点卡保持原样（完整信息），露出卡的非常驻徽章默认隐藏，按方向分别点亮 */
   #view-wallet.active .fan-card[data-cs]:not([data-cs="cur"]) .idcard-count,
-  #view-wallet.active .fan-card[data-cs]:not([data-cs="cur"]) .idcard-peek-value,
-  #view-wallet.active .fan-card[data-cs]:not([data-cs="cur"]) .idcard-peek-kind { opacity: 0 !important; }
+  #view-wallet.active .fan-card[data-cs]:not([data-cs="cur"]) .idcard-peek-kind,
+  #view-wallet.active .fan-card[data-cs]:not([data-cs="cur"]) .idcard-peek-value { opacity: 0 !important; }
+
+  /* 上方相邻卡（向后仰）：露出的是卡面顶部 → 显示归属徽标 .idcard-kind + 身份标签 */
+  #view-wallet.active .fan-card[data-cs="up1"] .idcard-kind,
+  #view-wallet.active .fan-card[data-cs="up2"] .idcard-kind { opacity: 1 !important; }
+  #view-wallet.active .fan-card[data-cs="up1"] .idcard-label,
+  #view-wallet.active .fan-card[data-cs="up2"] .idcard-label { opacity: .9 !important; }
+
+  /* 下方相邻卡（向前倾）：露出的是卡面底部 → 显示身份值 .idcard-value + 账号数 .idcard-foot */
+  #view-wallet.active .fan-card[data-cs="dn1"] .idcard-value,
+  #view-wallet.active .fan-card[data-cs="dn2"] .idcard-value,
+  #view-wallet.active .fan-card[data-cs="dn1"] .idcard-foot,
+  #view-wallet.active .fan-card[data-cs="dn2"] .idcard-foot { opacity: 1 !important; }
+  /* 露出卡的身份值/账号数：定位在卡面露出带的上沿（避开底部玻璃导航），尺寸适中 */
+  #view-wallet.active .fan-card[data-cs="dn1"] .idcard-value,
+  #view-wallet.active .fan-card[data-cs="dn2"] .idcard-value {
+    font-size: 16px; bottom: auto; top: 56%; line-height: 1.1;
+  }
+  #view-wallet.active .fan-card[data-cs="dn1"] .idcard-foot,
+  #view-wallet.active .fan-card[data-cs="dn2"] .idcard-foot {
+    bottom: auto; top: 74%; font-size: 11px;
+  }
   /* 宽屏三栏下右栏详情已自解释，隐藏底部提示避免与固定底栏重叠 */
   #view-wallet.active .deck-tip { grid-area: tip; display: none; }
   /* 宽屏：详情面板常驻右栏，跳过 walletfan 的下滑淡入动画（内联样式用 !important 覆盖） */
