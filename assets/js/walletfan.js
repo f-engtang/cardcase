@@ -399,6 +399,11 @@ window.CC = window.CC || {};
         // 可见带窄（尤其手机）：身份值与账号徽章同一行、分列左右，避免堆叠超出露出区
         peekVal.style.top = peek ? peekTop + 'px' : '';
       }
+      var peekKind = card.querySelector('.idcard-peek-kind');
+      if (peekKind) {
+        peekKind.classList.toggle('is-peek', peek);
+        peekKind.style.top = peek ? peekTop + 'px' : '';
+      }
       var sh = els.sheens[i];
       if (sh) {
         sh.style.opacity = (Math.abs(tilt) / 16) * 0.9 + 0.08;
