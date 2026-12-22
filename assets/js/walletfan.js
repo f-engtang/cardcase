@@ -164,6 +164,21 @@ window.CC = window.CC || {};
     if (this.onDeselect) this.onDeselect();
   };
 
+  // 上下滑动直接切换卡片：选中态(2)切换选中的卡（第一张再下滑则收起详情），其余态切换焦点
+  Driver.prototype.swipeCard = function (dir, user) {
+    if (!this.n) return;
+    if (this.phase === 2) {
+      var next = this.selected + dir;
+      if (next >= 0 && next < this.n) {
+        if (next !== this.selected) this.select(next, user !== false);
+      } else if (dir < 0) {
+        this.deselect(true);
+      }
+    } else {
+      this.moveFocus(dir, user !== false);
+    }
+  };
+
   // 上下滑动切换焦点卡（phase 0/1）。
   Driver.prototype.moveFocus = function (delta, user) {
     if (!this.n) return;
@@ -336,12 +351,8 @@ window.CC = window.CC || {};
         if (onClose || this.hitCard(sx, sy) === this.selected) this.deselect(true);
       }
     } else if (vertical) {
-      // 上下滑动切换焦点卡（上滑下一张、下滑上一张）
-      if (this.phase === 2) {
-        if (this.gTy > 70) this.deselect(true);   // 选中态下滑收起详情
-      } else {
-        this.moveFocus(this.gTy < 0 ? 1 : -1, true);
-      }
+      // 上下滑动直接切换卡片（上滑下一张、下滑上一张）
+      this.swipeCard(this.gTy < 0 ? 1 : -1, true);
     }
     this.pull = 0;
   };
@@ -424,6 +435,8 @@ window.CC = window.CC || {};
 
     // 舞台高度随 phase 收缩：选中态只留卡片高度，详情面板紧跟其后，不再被推到屏幕外
     if (els.stage) els.stage.style.height = targetH.toFixed(1) + 'px';
+    // 选中态：详情面板上下滑动用于切换卡片，禁止页面跟着滚动
+    if (els.sheet) els.sheet.style.touchAction = phase === 2 ? 'none' : '';
 
     if (els.head) els.head.style.transform = 'translateY(' + (pl * 0.12 * (1 - pc)) + 'px)';
 
@@ -561,6 +574,33 @@ window.CC = window.CC || {};
     }
     stage.addEventListener('pointerup', finish);
     stage.addEventListener('pointercancel', finish);
+
+    // 选中态：在下方详情面板区域上下滑动同样直接切换卡片
+    var sheet = els.sheet;
+    if (sheet) {
+      var dpid = null, dsx = 0, dsy = 0, dfired = false;
+      sheet.addEventListener('pointerdown', function (e) {
+        if (driver.phase !== 2) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (e.target.closest('button,a,input,textarea,select')) return;
+        dpid = e.pointerId; dsx = e.clientX; dsy = e.clientY; dfired = false;
+        try { sheet.setPointerCapture(dpid); } catch (err) {}
+      });
+      sheet.addEventListener('pointermove', function (e) {
+        if (dpid == null || e.pointerId !== dpid || dfired) return;
+        var dx = e.clientX - dsx, dy = e.clientY - dsy;
+        if (Math.abs(dy) > 36 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+          dfired = true;
+          driver.swipeCard(dy < 0 ? 1 : -1, true);
+        }
+      });
+      function sheetEnd(e) {
+        if (dpid == null || (e && e.pointerId !== dpid)) return;
+        dpid = null;
+      }
+      sheet.addEventListener('pointerup', sheetEnd);
+      sheet.addEventListener('pointercancel', sheetEnd);
+    }
     bound = true;
   }
 

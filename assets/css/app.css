@@ -190,7 +190,7 @@ a { color: var(--accent); }
 
 /* ── 卡包 ─────────────────────────────────────────────── */
 .deck { margin-top: 2px; }
-.deck-stage { position: relative; height: 276px; touch-action: pan-y; }
+.deck-stage { position: relative; height: 276px; touch-action: none; }
 .idcard {
   position: absolute; left: 50%; top: 14px;
   width: min(400px, 82%); height: 236px;
