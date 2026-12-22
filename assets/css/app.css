@@ -329,12 +329,15 @@ a { color: var(--accent); }
 .idcard-brand .brand-vector {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.9);
   width: 96%; height: 96%;
-  fill: var(--bc, #fff);
   opacity: 0; filter: drop-shadow(0 8px 26px rgba(0, 0, 0, .14));
   transition: opacity .4s ease, transform .5s cubic-bezier(.2, .85, .25, 1);
 }
-.idcard-brand.is-vector .brand-vector { opacity: .66; transform: translate(-50%, -50%) scale(1); }
+/* fill 由每段 path 自带（Gmail 四色 / 单色品牌色），此处不再设 fill 以免覆盖 */
+.idcard-brand.is-vector .brand-vector { opacity: .78; transform: translate(-50%, -50%) scale(1); }
 .idcard-brand.is-vector::before { opacity: 0; }
+/* 用户自定义图片：铺满卡片，适度提亮并柔化，呈现原生背景感 */
+.idcard-brand .brand-custom { object-fit: cover; opacity: .3; }
+.idcard-brand.has-logo .brand-custom { opacity: .5; filter: saturate(1.02) contrast(1.02); }
 
 /* 彩虹叠卡弹性展开（walletfan.js 驱动，弹簧逐帧写 transform，故卡片自身不做 transition） */
 .deck-stage { overflow: hidden; }
@@ -1128,6 +1131,24 @@ html[data-theme="dark"] .lg-act.pressed .lg-act-ico { background: rgba(255, 255,
 }
 .color-pick:active { transform: scale(.97); }
 .color-hint { margin: 2px 0 0; font-size: 12px; color: var(--dim); }
+
+/* 编辑身份 · 自定义卡片 Logo */
+.logo-edit { display: flex; align-items: flex-start; gap: 10px; }
+.logo-prev {
+  width: 52px; height: 52px; border-radius: 14px; flex: none;
+  border: 1px dashed var(--line-2);
+  background-color: color-mix(in srgb, var(--text) 4%, transparent);
+  background-size: cover; background-position: center; background-repeat: no-repeat;
+  display: grid; place-items: center; overflow: hidden;
+}
+.logo-prev::after { content: "＋"; font-size: 20px; color: var(--dim); font-weight: 400; }
+.logo-prev.has-img::after { display: none; }
+.logo-prev.has-img { border-style: solid; }
+.logo-ctrl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.logo-url { width: 100%; height: 36px; font-size: 12.5px; }
+.logo-acts { display: flex; align-items: center; gap: 8px; }
+.logo-acts label.btn { cursor: pointer; }
+.logo-hint { margin: 2px 0 0; font-size: 11.5px; color: var(--dim); }
 
 .cat-chips { display: flex; gap: 7px; overflow-x: auto; padding: 10px 0 12px; scrollbar-width: none; }
 .cat-chips::-webkit-scrollbar { display: none; }

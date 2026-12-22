@@ -42,7 +42,7 @@
   }
 
   // ── 应用状态 ────────────────────────────────────────────
-  var APP_VERSION = "1.3.23"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
+  var APP_VERSION = "1.3.24"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
   var App = {
     view: "wallet",
     walletIndex: 0,
@@ -81,6 +81,36 @@
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
     return palette[h % palette.length];
   }
+  // 把上传的图片压缩为 dataURL（最大边 640px，WebP/JPEG q0.82），避免 localStorage 容量溢出
+  function compressImageFile(file, cb) {
+    if (!file || !/^image\//.test(file.type)) { cb(""); return; }
+    var reader = new FileReader();
+    reader.onerror = function () { cb(""); };
+    reader.onload = function () {
+      var img = new Image();
+      img.onerror = function () { cb(""); };
+      img.onload = function () {
+        try {
+          var max = 640, w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          var scale = Math.min(1, max / Math.max(w, h));
+          var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+          var cv = document.createElement("canvas");
+          cv.width = cw; cv.height = ch;
+          var ctx = cv.getContext("2d");
+          // 透明背景填白，避免 JPEG 透明区域变黑
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          var out;
+          try { out = cv.toDataURL("image/webp", 0.82); } catch (e) { out = ""; }
+          if (!out || out.indexOf("data:image/webp") !== 0) out = cv.toDataURL("image/jpeg", 0.82);
+          cb(out);
+        } catch (e) { cb(""); }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
   function siteIco(site, cls) {
     var color = site.siteColor || site.color || "#5B6472";
     var ink = site.siteInk || site.ink || readableInk(color);
@@ -296,35 +326,46 @@
     "中国移动": "10086", "中国联通": "10010", "中国电信": "189"
   };
   function identityBrand(it) {
+    if (!it) return null;
     var name = identityProvider(it);
     var id = PROVIDER_SITE[name];
     var site = id && CC.SITE_MAP ? CC.SITE_MAP.get(id) : null;
     var vec = CC.BRAND_LOGOS && CC.BRAND_LOGOS[name];
-    // 有矢量 Logo 即可作为品牌背景（即使站点库无条目）；否则需站点库提供域名/徽标
-    if (!site && !vec) return null;
+    var custom = it.logoUrl || "";
+    // 有自定义图 / 矢量 Logo 即可作为品牌背景（即使站点库无条目）；否则需站点库提供域名/徽标
+    if (!site && !vec && !custom) return null;
     return {
       name: name,
       color: site ? site.color : "#5B6472",
       ink: site ? site.ink : "#ffffff",
-      abbr: site ? site.abbr : "?",
-      domain: site ? site.domain : ""
+      abbr: site ? site.abbr : (it.type === "phone" ? "SIM" : "@"),
+      domain: site ? site.domain : "",
+      custom: custom
     };
   }
   function brandBgHTML(brand) {
     var vec = CC.BRAND_LOGOS && CC.BRAND_LOGOS[brand.name];
     var logo = "";
     var cls = "idcard-brand";
-    if (vec) {
-      // 内置矢量 Logo：无限清晰、无锯齿、离线可用。内联即视为已加载，字母徽标隐藏。
+    if (brand.custom) {
+      // 用户自定义图片：最高优先级，铺满做半透明背景（dataURL 或图片 URL）
+      cls += " has-logo is-custom";
+      logo = '<img class="brand-logo brand-custom" src="' + esc(brand.custom) + '" alt="" ' +
+        'onload="this.parentNode.classList.add(\'has-logo\')" onerror="this.parentNode.classList.remove(\'has-logo\');this.style.display=\'none\'">';
+    } else if (vec) {
+      // 内置矢量 Logo：无限清晰、无锯齿、离线可用。每段 path 可用自己的 fill（Google 四色）。
       cls += " has-logo is-vector";
-      logo = '<svg class="brand-vector" viewBox="' + esc(vec.box) + '" aria-hidden="true">' +
-        '<path d="' + esc(vec.d) + '"/></svg>';
+      var paths = (vec.paths || [{ d: vec.d }]).map(function (p) {
+        // 每段都显式写 fill：彩色 path 用自带色，单色 path 用品牌色（避免 CSS fill 覆盖）
+        return '<path d="' + esc(p.d) + '" fill="' + esc(p.fill || brand.color) + '"/>';
+      }).join("");
+      logo = '<svg class="brand-vector" viewBox="' + esc(vec.box) + '" aria-hidden="true">' + paths + "</svg>";
     } else if (state.settings.useFavicon && brand.domain) {
       // 图标库无矢量的品牌（Outlook / 网易邮箱 / 运营商等）：回退到 favicon
       logo = '<img class="brand-logo" src="https://icons.duckduckgo.com/ip3/' + encodeURIComponent(brand.domain) +
         '.ico" alt="" loading="lazy" onload="this.parentNode.classList.add(\'has-logo\')" onerror="this.style.display=\'none\'">';
     }
-    // 字母徽标铺底兜底；矢量/favicon 存在时隐藏，均无时露出字母徽标
+    // 字母徽标铺底兜底；自定义图/矢量/favicon 存在时隐藏，均无时露出字母徽标
     return '<div class="' + cls + '" aria-hidden="true" style="--bc:' + esc(brand.color) + ';--bi:' + esc(brand.ink) + '">' +
       '<span class="brand-abbr">' + esc(brand.abbr) + "</span>" + logo + "</div>";
   }
@@ -1070,8 +1111,8 @@
     var editing = id ? S.identityById(id) : null;
     var colors = ID_COLORS;
     var cur = editing
-      ? { type: editing.type, value: editing.value, label: editing.label || "", color: normHex(editing.color) || ID_COLORS[0], note: editing.note || "" }
-      : { type: "email", value: "", label: "", color: nextIdentityColor(), note: "" };
+      ? { type: editing.type, value: editing.value, label: editing.label || "", color: normHex(editing.color) || ID_COLORS[0], note: editing.note || "", logoUrl: editing.logoUrl || "" }
+      : { type: "email", value: "", label: "", color: nextIdentityColor(), note: "", logoUrl: "" };
 
     var panel = openSheet(
       sheetHead(editing ? "编辑身份" : "新建身份", "邮箱或手机号，会成为卡包里的一张卡") +
@@ -1097,6 +1138,19 @@
       '<label class="color-pick" for="idColorNative" id="idPickLabel">' + icon("palette", 15) + "<span>调色盘</span></label>" +
       "</div>" +
       '<p class="color-hint" id="idColorHint" hidden>已有其他身份用了这个颜色</p>' +
+      "</div>" +
+      // ── 自定义卡片 Logo ──────────────────────────────────
+      '<div class="field"><span class="field-label">卡片 Logo（可选）</span>' +
+      '<div class="logo-edit" id="idLogoEdit">' +
+      '<span class="logo-prev" id="idLogoPrev" aria-hidden="true"></span>' +
+      '<div class="logo-ctrl">' +
+      '<input class="input logo-url" id="idLogoUrl" type="text" placeholder="粘贴图片网址，或点击下方上传" value="' + esc(cur.logoUrl) + '" autocomplete="off" spellcheck="false">' +
+      '<div class="logo-acts">' +
+      '<label class="btn ghost sm" for="idLogoFile">' + icon("upload", 14) + " 上传图片</label>" +
+      '<input type="file" id="idLogoFile" accept="image/*" hidden>' +
+      '<button class="icon-btn sm" id="idLogoClear" type="button" title="移除图片">' + icon("x", 15) + "</button>" +
+      "</div></div></div>" +
+      '<p class="logo-hint">图片会铺满卡片做背景；留空则使用内置图标</p>' +
       "</div>" +
       '<label class="field"><span class="field-label">备注（可选）</span>' +
       '<input class="input" id="idNote" placeholder="这张卡用来做什么" value="' + esc(cur.note) + '" maxlength="60" autocomplete="off"></label>' +
@@ -1173,6 +1227,36 @@
     });
     paintColor(cur.color);
 
+    // ── 自定义卡片 Logo ───────────────────────────────────
+    var logoPrev = panel.querySelector("#idLogoPrev");
+    var logoUrlEl = panel.querySelector("#idLogoUrl");
+    var logoFileEl = panel.querySelector("#idLogoFile");
+    var logoClearEl = panel.querySelector("#idLogoClear");
+    function paintLogo() {
+      if (cur.logoUrl) {
+        logoPrev.style.backgroundImage = 'url("' + cur.logoUrl.replace(/"/g, "%22") + '")';
+        logoPrev.classList.add("has-img");
+      } else {
+        logoPrev.style.backgroundImage = "";
+        logoPrev.classList.remove("has-img");
+      }
+    }
+    function setLogo(v) { cur.logoUrl = v || ""; if (logoUrlEl.value !== cur.logoUrl) logoUrlEl.value = cur.logoUrl; paintLogo(); }
+    paintLogo();
+    logoUrlEl.addEventListener("input", function () { setLogo(logoUrlEl.value.trim()); });
+    logoUrlEl.addEventListener("blur", function () { setLogo(logoUrlEl.value.trim()); });
+    logoFileEl.addEventListener("change", function () {
+      var f = logoFileEl.files && logoFileEl.files[0];
+      if (!f) return;
+      if (f.size > 12 * 1024 * 1024) { showErr("图片太大了，请选 12MB 以内的图片"); logoFileEl.value = ""; return; }
+      compressImageFile(f, function (url) {
+        if (url) { setLogo(url); showErr(""); toast("图片已添加"); }
+        else { showErr("这张图片读不出来，换一张试试"); }
+        logoFileEl.value = "";
+      });
+    });
+    logoClearEl.addEventListener("click", function () { setLogo(""); showErr(""); });
+
     panel.querySelector("#idSave").addEventListener("click", function () {
       // 兜底：某些输入法/浏览器下输入框可能没触发 input/blur，保存前再读一次
       var typed = normHex(hexEl.value);
@@ -1187,10 +1271,13 @@
       var label = panel.querySelector("#idLabel").value.trim();
       var note = panel.querySelector("#idNote").value.trim();
 
+      // 保存前再读一次 Logo 输入框，兜底输入法未触发 input 的情况
+      if (logoUrlEl.value.trim() !== cur.logoUrl) setLogo(logoUrlEl.value.trim());
+
       if (editing) {
         S.update(function () {
           var it = S.identityById(editing.id);
-          if (it) { it.type = cur.type; it.value = v; it.label = label; it.color = cur.color; it.note = note; }
+          if (it) { it.type = cur.type; it.value = v; it.label = label; it.color = cur.color; it.note = note; it.logoUrl = cur.logoUrl; }
         }, { label: "编辑身份" });
         closeSheet();
         toast("已保存");
@@ -1198,7 +1285,7 @@
       } else {
         var newId = U.uid("id");
         S.update(function (s) {
-          s.identities.push({ id: newId, type: cur.type, value: v, label: label, color: cur.color, note: note, order: s.identities.length, createdAt: Date.now() });
+          s.identities.push({ id: newId, type: cur.type, value: v, label: label, color: cur.color, note: note, logoUrl: cur.logoUrl, order: s.identities.length, createdAt: Date.now() });
         }, { label: "新建身份", clearSample: true });
         closeSheet();
         var idx = S.sortedIdentities().findIndex(function (i) { return i.id === newId; });
