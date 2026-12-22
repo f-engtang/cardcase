@@ -331,11 +331,11 @@ window.CC = window.CC || {};
   // ── 镜片配色：浅色逐项取自参考，深色按同一层次关系调暗 ───────────
   var WHITE = [255, 255, 255];
   var THEME_LIGHT = {
-    veil: function (lift) { return 0.46 - 0.24 * lift; },
+    veil: function (lift) { return 0.30 - 0.20 * lift; },
     stops: function (v) {
       return [[0, "255,255,255," + limit(v + 0.17)], [0.29, "242,249,255," + limit(v)], [0.70, "255,255,255," + limit(v - 0.07)], [1, "210,230,255," + limit(v - 0.15)]];
     },
-    core: 0.24, glint: 0.64, beam: 0.18,
+    core: 0.10, glint: 0.56, beam: 0.14,
     edge: [[0, 0.92], [0.21, 0.84], [0.52, 0.24], [0.96, 0.92]],
     rimTop: 0.55, rimDark: [20, 36, 78], rimDarkA: 0.26, rimGlow: 0.90, rimGlow2: 0.84,
     shadowA: [21, 35, 67], shadowA1: 0.14, shadowA2: 0.12,
@@ -343,13 +343,13 @@ window.CC = window.CC || {};
     aurora: 0.30, printAlpha: 0.38, shade: 0.20
   };
   var THEME_DARK = {
-    veil: function (lift) { return 0.30 - 0.15 * lift; },
+    veil: function (lift) { return 0.10 - 0.07 * lift; },
     stops: function (v) {
       return [[0, "255,255,255," + limit(v + 0.10)], [0.29, "206,224,255," + limit(v)], [0.70, "255,255,255," + limit(v - 0.05)], [1, "128,158,235," + limit(v - 0.10)]];
     },
-    core: 0.10, glint: 0.40, beam: 0.20,
+    core: 0.03, glint: 0.30, beam: 0.14,
     edge: [[0, 0.85], [0.21, 0.70], [0.52, 0.18], [0.96, 0.80]],
-    rimTop: 0.48, rimDark: [4, 8, 22], rimDarkA: 0.42, rimGlow: 0.72, rimGlow2: 0.66,
+    rimTop: 0.44, rimDark: [4, 8, 22], rimDarkA: 0.40, rimGlow: 0.60, rimGlow2: 0.52,
     shadowA: [0, 0, 0], shadowA1: 0.26, shadowA2: 0.22,
     shadowB: [4, 8, 22], shadowB1: 0.18,
     aurora: 0.28, printAlpha: 0.35, shade: 0.34
@@ -553,7 +553,7 @@ window.CC = window.CC || {};
     var bottom = METRICS.rail.y + METRICS.rail.h + m.rise.x * 0.7;
     var light = (g.x - 12) / 230;
     var depth = 7 + 4 * m.rise.x + 8 * opening;
-    var frost = 0.22 + 0.77 * opening;
+    var frost = 0.13 + 0.82 * opening;
 
     // 底栏玻璃
     var rail = els.rail;
@@ -576,7 +576,7 @@ window.CC = window.CC || {};
       var x = origin + (g.x - origin) * near * (0.24 + 0.34 * g.lift);
       var y = railMid + (g.y - railMid) * near;
       var zoom = (0.88 + tabs * 0.12) * (1 + near * (0.04 + g.lift * 0.18));
-      tab.btn.style.transform = "translate3d(" + (x - 19).toFixed(2) + "px," + (y - 12).toFixed(2) + "px,0) scale(" + zoom.toFixed(4) + ") rotate(" + (-3.5 * g.lean * near).toFixed(3) + "deg)";
+      tab.btn.style.transform = "translate3d(" + (x - 19).toFixed(2) + "px," + (y - 23).toFixed(2) + "px,0) scale(" + zoom.toFixed(4) + ") rotate(" + (-3.5 * g.lean * near).toFixed(3) + "deg)";
       tab.btn.style.opacity = tabs.toFixed(3);
       tab.btn.style.pointerEvents = tabs > 0.5 ? "auto" : "none";
       tab.o.style.opacity = (0.91 * (1 - fill)).toFixed(3);
@@ -589,7 +589,7 @@ window.CC = window.CC || {};
     els.add.style.transform = "translate3d(" + (METRICS.plus.x - 30) + "px," + (METRICS.plus.y - 30) + "px,0) scale(" + (1 - 0.105 * push + 0.045 * limit(m.drawer.v / 10, -1, 1)).toFixed(4) + ")";
     els.add.style.setProperty("--lg-light", (0.31 + turn * 0.37).toFixed(4));
     els.add.style.setProperty("--lg-depth", (8 - 4 * push).toFixed(2));
-    els.add.style.setProperty("--lg-frost", "0.32");
+    els.add.style.setProperty("--lg-frost", "0.20");
     els.addIco.style.transform = "rotate(" + (45 * turn).toFixed(2) + "deg) scale(" + (1 - push * 0.09).toFixed(4) + ")";
     var expanded = driver.open;
     if (expanded !== lastExpanded) {

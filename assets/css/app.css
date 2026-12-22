@@ -660,7 +660,7 @@ a { color: var(--accent); }
   display: grid; place-items: center;
   color: var(--lg-ink, #151721);
   cursor: pointer; pointer-events: auto; touch-action: none;
-  --lg-light: .31; --lg-depth: 8; --lg-frost: .32;
+  --lg-light: .31; --lg-depth: 8; --lg-frost: .20;
   will-change: transform;
 }
 .lg-add-ico { position: relative; display: grid; place-items: center; will-change: transform; }
@@ -671,10 +671,10 @@ a { color: var(--accent); }
 .lg-frost { background: rgba(255, 255, 255, .55); opacity: var(--lg-frost, .22); }
 .lg-tint {
   background: linear-gradient(180deg,
-    rgba(255, 255, 255, .65) 0%,
-    rgba(255, 255, 255, .29) 23%,
-    rgba(255, 255, 255, .24) 64%,
-    rgba(230, 240, 255, .40) 100%);
+    rgba(255, 255, 255, .52) 0%,
+    rgba(255, 255, 255, .22) 23%,
+    rgba(255, 255, 255, .17) 64%,
+    rgba(230, 240, 255, .30) 100%);
 }
 .lg-sweep {
   background: linear-gradient(97deg,
@@ -698,17 +698,17 @@ a { color: var(--accent); }
 
 html[data-theme="dark"] .lg-rail,
 html[data-theme="dark"] .lg-add {
-  background: rgba(10, 13, 22, .32);
+  background: rgba(10, 13, 22, .20);
   box-shadow:
     0 calc(var(--lg-depth, 7) * .8px) calc(var(--lg-depth, 7) * 1px) rgba(0, 0, 0, .62),
     0 calc(var(--lg-depth, 7) * .5px) calc(2px + var(--lg-depth, 7) * .41px) rgba(2, 4, 12, .42);
 }
 html[data-theme="dark"] .lg-tint {
   background: linear-gradient(180deg,
-    rgba(255, 255, 255, .15) 0%,
-    rgba(255, 255, 255, .07) 26%,
-    rgba(255, 255, 255, .04) 64%,
-    rgba(150, 180, 255, .10) 100%);
+    rgba(255, 255, 255, .11) 0%,
+    rgba(255, 255, 255, .045) 26%,
+    rgba(255, 255, 255, .025) 64%,
+    rgba(150, 180, 255, .065) 100%);
 }
 html[data-theme="dark"] .lg-frost { background: rgba(16, 20, 32, .62); }
 html[data-theme="dark"] .lg-sweep {
