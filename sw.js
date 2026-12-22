@@ -1,5 +1,5 @@
 /* 卡匣 · Service Worker：静态资源离线缓存（stale-while-revalidate） */
-var VERSION = "cardcase-v1.3.8";
+var VERSION = "cardcase-v1.3.9";
 var FAV_CACHE = "cardcase-favicons-v1"; // 站点图标长期缓存：独立于版本，升级不清除
 var FAV_HOST = "icons.duckduckgo.com";
 var ASSETS = [
@@ -23,7 +23,11 @@ var ASSETS = [
 self.addEventListener("install", function (e) {
   e.waitUntil(
     caches.open(VERSION).then(function (cache) {
-      return cache.addAll(ASSETS);
+      // cache: "reload" 强制绕过浏览器 HTTP 缓存（Pages 资源有 max-age=600），
+      // 避免新版本 SW 安装时把旧版 JS/CSS 又缓存进来
+      return cache.addAll(ASSETS.map(function (u) {
+        return new Request(u, { cache: "reload" });
+      }));
     }).then(function () { return self.skipWaiting(); })
   );
 });
@@ -64,7 +68,7 @@ self.addEventListener("fetch", function (e) {
     caches.match(req, { ignoreSearch: true }).then(function (hit) {
       if (hit) {
         // 后台静默更新
-        fetch(req).then(function (res) {
+        fetch(req, { cache: "no-cache" }).then(function (res) {
           if (res && res.ok) caches.open(VERSION).then(function (c) { c.put(req, res.clone()); });
         }).catch(function () {});
         return hit;

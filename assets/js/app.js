@@ -42,6 +42,7 @@
   }
 
   // ── 应用状态 ────────────────────────────────────────────
+  var APP_VERSION = "1.3.9"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
   var App = {
     view: "wallet",
     walletIndex: 0,
@@ -859,7 +860,7 @@
       '<h3 class="panel-title">关于卡匣</h3>' +
       "<p>卡匣是一个离线优先的账号收纳工具：邮箱和手机号做成 Wallet 风格卡片，网站账号挂在身份下面，关系一目了然。</p>" +
       '<p class="muted small">数据保存在浏览器 localStorage 中，不会上传到任何服务器。可选同步使用你自己的 GitHub Gist 或 Gitee 仓库，内容在本地用 AES-256-GCM 加密后才离开设备。清除浏览器数据会丢失本地记录，建议定期导出备份。</p>' +
-      '<p class="muted small">版本 1.1.0 · 可添加到主屏幕，离线可用</p>' +
+      '<p class="muted small">版本 ' + APP_VERSION + ' · 可添加到主屏幕，离线可用</p>' +
       "</section>";
 
     el.querySelectorAll("#themeSeg button").forEach(function (b) {
