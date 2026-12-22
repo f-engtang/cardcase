@@ -42,7 +42,7 @@
   }
 
   // ── 应用状态 ────────────────────────────────────────────
-  var APP_VERSION = "1.3.14"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
+  var APP_VERSION = "1.3.15"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
   var App = {
     view: "wallet",
     walletIndex: 0,
@@ -340,10 +340,25 @@
     }
     if (App.walletIndex >= ids.length) App.walletIndex = ids.length - 1;
     if (App.walletIndex < 0) App.walletIndex = 0;
+    var priv = state.settings.privacy;
+    // 左侧身份列表（仅宽屏三栏仪表盘显示，窄屏 CSS 隐藏）
+    var railHTML = '<aside class="identity-rail" id="identityRail">' +
+      '<div class="rail-title"><span>身份卡</span><span class="rail-count">' + ids.length + "</span></div>" +
+      '<div class="rail-list">' + ids.map(function (it, i) {
+        return '<button class="rail-item' + (i === App.walletIndex ? " on" : "") + '" data-act="goto" data-i="' + i + '" type="button" style="--c:' + esc(it.color) + '">' +
+          '<span class="rail-dot"></span>' +
+          '<span class="rail-info"><strong>' + esc(it.label || (it.type === "phone" ? "手机号" : "邮箱")) + "</strong>" +
+          "<small>" + esc(S.displayIdentity(it, priv)) + "</small></span>" +
+          '<span class="rail-num">' + S.accountsOf(it.id).length + "</span>" +
+          "</button>";
+      }).join("") + "</div>" +
+      '<button class="rail-add" data-act="add-identity" type="button">＋ 新建身份卡</button>' +
+      "</aside>";
     el.innerHTML = '<div class="view-head">' +
       '<div><h2 class="h2">我的卡包</h2><p class="sub">' + ids.length + " 张身份卡 · " + state.accounts.length + " 个账号</p></div>" +
       '<button class="btn ghost sm" data-act="add-identity" type="button">' + icon("plus", 15) + " 新身份</button>" +
       "</div>" +
+      railHTML +
       '<div class="deck" id="deck">' +
       '<div class="deck-stage" id="deckStage">' + ids.map(cardHTML).join("") + "</div>" +
       '<div class="deck-dots">' + ids.map(function (it, i) {
@@ -1876,25 +1891,34 @@
         ]
       });
     }
+    // 同步右栏详情 + 左侧身份列表高亮（宽屏三栏下两处都常驻，窄屏更新无害）
+    function syncWalletPanels(i) {
+      var ids = S.sortedIdentities();
+      if (!ids[i]) return;
+      var d = document.getElementById("deckDetail");
+      if (d) d.innerHTML = detailHTML(ids[i]);
+      var dots = document.querySelectorAll(".deck-dots .dot");
+      Array.prototype.forEach.call(dots, function (dot, j) { dot.classList.toggle("on", j === i); });
+      var rail = document.querySelectorAll(".rail-item");
+      Array.prototype.forEach.call(rail, function (r, j) { r.classList.toggle("on", j === i); });
+    }
     if (CC.walletfan) {
       CC.walletfan.init({
         onFocus: function (i) {
           App.walletIndex = i;
-          var dots = document.querySelectorAll(".deck-dots .dot");
-          Array.prototype.forEach.call(dots, function (dot, j) { dot.classList.toggle("on", j === i); });
+          syncWalletPanels(i);
         },
         onSelect: function (i) {
           var ids = S.sortedIdentities();
           if (!ids[i]) return;
           App.walletIndex = i;
-          var d = document.getElementById("deckDetail");
-          if (d) d.innerHTML = detailHTML(ids[i]);
-          var dots = document.querySelectorAll(".deck-dots .dot");
-          Array.prototype.forEach.call(dots, function (dot, j) { dot.classList.toggle("on", j === i); });
+          syncWalletPanels(i);
         },
         onDeselect: function () {
           var dots = document.querySelectorAll(".deck-dots .dot");
           Array.prototype.forEach.call(dots, function (dot) { dot.classList.remove("on"); });
+          var rail = document.querySelectorAll(".rail-item");
+          Array.prototype.forEach.call(rail, function (r) { r.classList.remove("on"); });
         },
         onPhase: function (p) {
           var tip = document.querySelector(".deck-tip");
