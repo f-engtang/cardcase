@@ -1,5 +1,5 @@
 /* 卡匣 · Service Worker：静态资源离线缓存（stale-while-revalidate） */
-var VERSION = "cardcase-v1.3.10";
+var VERSION = "cardcase-v1.3.11";
 var FAV_CACHE = "cardcase-favicons-v1"; // 站点图标长期缓存：独立于版本，升级不清除
 var FAV_HOST = "icons.duckduckgo.com";
 var ASSETS = [

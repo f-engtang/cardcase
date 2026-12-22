@@ -260,7 +260,7 @@ a { color: var(--accent); }
   opacity: 0; transition: opacity .3s ease, top .18s ease;
   pointer-events: none;
 }
-.idcard-peek-kind.is-peek { opacity: .95; }
+.idcard-peek-kind.is-peek { opacity: .95; transform: none; }
 /* 焦点卡底部已有完整身份值 + 账号数，隐藏常驻徽章避免重复 */
 .idcard.is-current .idcard-count,
 .idcard.is-current .idcard-peek-kind,

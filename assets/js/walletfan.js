@@ -403,6 +403,17 @@ window.CC = window.CC || {};
       if (peekKind) {
         peekKind.classList.toggle('is-peek', peek);
         peekKind.style.top = peek ? peekTop + 'px' : '';
+        // 归属标签紧跟账号数右侧（左对齐），按账号数实际宽度定位；文本变化时才重新量宽
+        if (peek && cnt) {
+          var key = cnt.textContent;
+          if (peekKind._key !== key) {
+            peekKind._key = key;
+            peekKind.style.left = Math.round(22 + cnt.offsetWidth + 8) + 'px';
+          }
+        } else {
+          peekKind._key = '';
+          peekKind.style.left = '';
+        }
       }
       var sh = els.sheens[i];
       if (sh) {
