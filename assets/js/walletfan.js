@@ -293,9 +293,9 @@ window.CC = window.CC || {};
           else target = m.H + 30 + (i < sel ? i : i - 1) * 26;
         } else {
           // 堆叠(0) / 展开(1)：固定槽位，fan 决定间距。
-          // 焦点只做视觉强调（放大 + 置顶），不平移整叠卡——
-          // 否则切到后面的卡时前面的卡会跑到 stackTop 上方被裁切（"往上跑/遮挡"），
-          // 反复切换还会累积错乱感。每张卡始终占自己的槽位，永不越界。
+          // 焦点只做视觉强调（放大 + 置顶浮到最上层），卡片不平移、保持在自己的位置——
+          // 与用户确认的效果一致：切到哪张，哪张就浮在最上层完整显示，上下仍露出相邻卡。
+          // 固定槽位也避免反复切换导致的"上跑/遮挡"累积错乱。
           // phase 0：PEEK=58 堆叠；phase 1：fanGap 展开成扇形
           var gap = PEEK + (m.fanGap - PEEK) * fan;
           target = m.stackTop + i * gap + pl * (0.25 + 0.2 * i);
@@ -348,10 +348,9 @@ window.CC = window.CC || {};
     if (moved < 9) {
       var hit = this.hitCard(sx, sy);
       if (this.desktop) {
-        // PC 三栏：卡片保持展开。点任意卡 → 切到那张（含当前卡，保持选中不收起）
+        // PC 三栏：卡片永久扇形展开。点任意卡 → 切焦点到那张（置顶）；点空白不收起
         if (this.phase === 0) this.expand(true);
-        else if (hit >= 0) this.select(hit, true);
-        else if (this.phase === 1) this.setPhase(0, true);  // 展开态点空白仍收起
+        else if (hit >= 0 && hit !== this.focus) this.moveFocus(hit - this.focus, true);
       } else if (this.phase === 0) {
         // 手机/窄屏：保持原三段式
         this.expand(true);

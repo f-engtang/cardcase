@@ -42,7 +42,7 @@
   }
 
   // ── 应用状态 ────────────────────────────────────────────
-  var APP_VERSION = "1.3.16"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
+  var APP_VERSION = "1.3.17"; // 与 sw.js 的 VERSION 同步，设置页可见，便于确认是否已更新
   var App = {
     view: "wallet",
     walletIndex: 0,
@@ -372,7 +372,8 @@
       // PC 宽屏三栏：卡片保持展开（默认展开态）+ 滚轮/点击切卡；窄屏保持原三段式
       var wide = window.innerWidth >= 960;
       CC.walletfan.setDesktop(wide);
-      if (wide && CC.walletfan.phase === 0) CC.walletfan.select(App.walletIndex);
+      // 宽屏：卡片永久扇形展开（焦点卡置顶），滚轮/点击切焦点；窄屏保持原三段式
+      if (wide && CC.walletfan.phase === 0) CC.walletfan.expand();
     } else { layoutDeck(); bindDeck(); }
   }
 
@@ -1957,8 +1958,8 @@
       var wide = isWide();
       CC.walletfan.setDesktop(wide);
       if (wide && App.view === "wallet" && CC.walletfan.phase === 0) {
-        // 宽屏首次进入/由窄变宽：直接选中当前卡，保持一张卡完整展开
-        CC.walletfan.select(App.walletIndex);
+        // 宽屏首次进入/由窄变宽：直接扇形展开全部卡片，焦点卡置顶
+        CC.walletfan.expand();
       }
     }
 
